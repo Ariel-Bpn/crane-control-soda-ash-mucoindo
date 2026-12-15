@@ -379,7 +379,7 @@ body.noscroll{overflow:hidden}
 const CONFIG = {
   SYNC_URL: '',
   TOKEN: '',
-  VERSION: '1.1.0'
+  VERSION: '1.1.1'
 };
 
 const STORE_KEY = 'crane_control_v1';
@@ -508,7 +508,7 @@ function gifGagal(img){ const box = img.closest('.showroom'); if (box && !box.da
 function normRow(t, r){
   (NUMS[t]||[]).forEach(k => { if (r[k] !== undefined && r[k] !== '' && r[k] !== null) r[k] = Number(String(r[k]).replace(',', '.')) || 0; });
   BOOLS.forEach(k => { if (r[k] === 'true' || r[k] === 'TRUE') r[k] = true; else if (r[k] === 'false' || r[k] === 'FALSE' || r[k] === '') { if (k in r) r[k] = false; } });
-  delete r._srv; return r;
+  delete r._srv; delete r._saldo; return r;
 }
 function persist(){
   try { localStorage.setItem(STORE_KEY, JSON.stringify({DB, META})); }
@@ -517,7 +517,7 @@ function persist(){
 function loadStore(){
   try {
     const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
-    if (s && s.DB){ TABLES.forEach(t => DB[t] = Array.isArray(s.DB[t]) ? s.DB[t] : []); META = Object.assign(META, s.META||{}); }
+    if (s && s.DB){ TABLES.forEach(t => { DB[t] = Array.isArray(s.DB[t]) ? s.DB[t] : []; DB[t].forEach(r => { delete r._saldo; }); }); META = Object.assign(META, s.META||{}); }
   } catch (e) { console.warn(e); }
   seedDefaults();
 }
@@ -691,11 +691,15 @@ function head(title, sub, tools){
 const contohBadge = () => TABLES.some(t => DB[t].some(r => r.contoh && !r.deleted)) ? '<span class="tag mono" style="border-style:dashed">DATA CONTOH</span>' : '';
 const btn = (label, onclick, cls='', icon='') => `<button type="button" class="btn ${cls}" onclick="${onclick}">${icon ? ic(icon, 18) : ''}${label}</button>`;
 const pill = s => `<span class="pill" style="background:${SCOL[s]||'#4A5561'};color:${s==='Istirahat'?'#E8ECEF':'#14181D'}">${esc(s)}</span>`;
+function setTgl(v, el){
+  if (absDirty() && !confirm('Absensi belum disimpan. Pindah tanggal dan buang perubahan?')){ if (el) el.value = VIEW.date; return; }
+  VIEW.date = v; render();
+}
 function dateNav(fn){
-  return `<div class="filters"><label>Tanggal<input type="date" value="${VIEW.date}" onchange="VIEW.date=this.value||today();render()"></label>
-  <button class="btn ico" onclick="VIEW.date=addDays(VIEW.date,-1);render()" aria-label="Hari sebelumnya">${ic('prev')}</button>
-  <button class="btn ico" onclick="VIEW.date=addDays(VIEW.date,1);render()" aria-label="Hari berikutnya">${ic('next')}</button>
-  ${VIEW.date !== today() ? `<button class="btn sm" onclick="VIEW.date=today();render()">Hari ini</button>` : ''}${fn||''}</div>`;
+  return `<div class="filters"><label>Tanggal<input type="date" value="${VIEW.date}" onchange="setTgl(this.value||today(),this)"></label>
+  <button class="btn ico" onclick="setTgl(addDays(VIEW.date,-1))" aria-label="Hari sebelumnya">${ic('prev')}</button>
+  <button class="btn ico" onclick="setTgl(addDays(VIEW.date,1))" aria-label="Hari berikutnya">${ic('next')}</button>
+  ${VIEW.date !== today() ? `<button class="btn sm" onclick="setTgl(today())">Hari ini</button>` : ''}${fn||''}</div>`;
 }
 function monthNav(){
   return `<div class="filters"><label>Bulan<input type="month" value="${VIEW.month}" onchange="VIEW.month=this.value||today().slice(0,7);render()"></label></div>`;
@@ -1085,7 +1089,7 @@ function formTS(id){
   const byJab = j => K.filter(k => k.jabatan === j).map(k => [k.id, k.nama]);
   const any = K.map(k => [k.id, k.nama + ' · ' + k.jabatan]);
   const t = id ? byId('TS', id) : {tanggal:VIEW.date, unit:VIEW.unit, shift:'Siang'};
-  const prevTS = x => rows('TS').filter(r => r.unit === x.unit && (r.tanggal < x.tanggal || (r.tanggal === x.tanggal && r.shift === 'Siang' && x.shift === 'Malam'))).sort((a,b) => (b.tanggal + b.shift).localeCompare(a.tanggal + a.shift))[0];
+  const prevTS = x => rows('TS').filter(r => r.unit === x.unit && (r.tanggal < x.tanggal || (r.tanggal === x.tanggal && r.shift === 'Siang' && x.shift === 'Malam'))).sort((a,b) => (b.tanggal + (b.shift === 'Malam' ? '2' : '1')).localeCompare(a.tanggal + (a.shift === 'Malam' ? '2' : '1')))[0];
   const KF = ['operator','rigger','helper1','helper2','signalman'];
   if (!id && t.unit){ const prev = prevTS(t); if (prev){ KF.forEach(k => t[k] = prev[k]); t.hmAwal = prev.hmAkhir || ''; } }
   openForm({title: id ? 'Ubah timesheet' : 'Timesheet kru & hour meter', val:t,
@@ -1166,8 +1170,8 @@ function formBbm(id){
 /* ================= PETTY CASH & KAS ================= */
 function ledger(t){
   const all = rows(t).sort((a,b) => (a.tanggal + a.createdAt).localeCompare(b.tanggal + b.createdAt));
-  let s = 0; all.forEach(r => { s += (r.jenis === 'Masuk' ? 1 : -1) * (Number(r.jumlah)||0); r._saldo = s; });
-  return all;
+  let s = 0;
+  return all.map(r => { s += (r.jenis === 'Masuk' ? 1 : -1) * (Number(r.jumlah)||0); return Object.assign({}, r, {_saldo:s}); });
 }
 function pageKeu(t, menu, title, sub){
   const m = VIEW.month, l = lv(menu);
@@ -1684,7 +1688,7 @@ function formIzin(id){
       if (v.persen > 100) return `Beban ${n1(v.persen,0)}% dari kapasitas load chart — DILARANG. Ubah radius / konfigurasi atau pakai crane lebih besar.`;
       v.kategori = v.persen >= 75 ? 'Kritis' : 'Rutin';
       if (v.kategori === 'Kritis' && v.status === 'Disetujui' && !v.pengawas) return 'Angkatan kritis wajib diisi nama yang menyetujui.';
-      if (!id) v.no = 'LP-' + v.tanggal.replace(/-/g,'') + '-' + String(rows('IZIN').filter(x => x.tanggal === v.tanggal).length + 1).padStart(2,'0');
+      if (!id){ const pre = 'LP-' + v.tanggal.replace(/-/g,'') + '-'; const max = DB.IZIN.reduce((a,x) => String(x.no||'').startsWith(pre) ? Math.max(a, parseInt(String(x.no).slice(pre.length), 10) || 0) : a, 0); v.no = pre + String(max + 1).padStart(2,'0'); }
       save('IZIN', Object.assign(v, {id})); VIEW.date = v.tanggal; toast('Izin angkat tersimpan' + (v.kategori === 'Kritis' ? ' — KATEGORI KRITIS' : ''), 3500);
     },
     onDelete: id && lv('hse') >= 3 ? () => hapus('IZIN', id) : null
@@ -1998,6 +2002,7 @@ function boot(){
   setInterval(() => { if (syncUrl()) sync(false); }, 60000);
   setInterval(() => { if (SES && !MODAL && ['beranda','gerak'].includes(PAGE) && VIEW.date === today()) render('auto'); }, 60000);
   window.addEventListener('online', () => sync(false));
+  window.addEventListener('beforeunload', e => { if (absDirty()){ e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && syncUrl()) sync(false); });
   setSync();
 }
