@@ -319,7 +319,7 @@ body.noscroll{overflow:hidden}
       <span class="chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Jam pergerakan crane</span>
       <span class="chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c3 0 5 2 5 5"/></svg>Operator · Rigger · Helper</span>
       <span class="chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M4 21h12"/><path d="M15 9h2a2 2 0 0 1 2 2v6a1.5 1.5 0 0 0 3 0V8l-3-3"/><path d="M8 8h4"/></svg>Pemakaian BBM</span>
-      <span class="chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/></svg>Petty cash &amp; kas proyek</span>
+      <span class="chip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 15h2"/></svg>Klaim biaya ke pemilik alat</span>
     </div>
   </section>
   <section class="lg-right">
@@ -354,6 +354,7 @@ body.noscroll{overflow:hidden}
     <div class="me">
       <span class="ava" id="meAva">PC</span>
       <div><b id="meNama"></b><span id="mePeran"></span></div>
+      <button class="btn ico sm" onclick="formGantiPin()" aria-label="Ganti PIN" title="Ganti PIN"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></button>
       <button class="btn ico sm" onclick="logout()" aria-label="Keluar" title="Keluar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg></button>
     </div>
   </nav>
@@ -379,13 +380,13 @@ body.noscroll{overflow:hidden}
 const CONFIG = {
   SYNC_URL: '',
   TOKEN: '',
-  VERSION: '1.2.0'
+  VERSION: '1.3.0'
 };
 
 const STORE_KEY = 'crane_control_v1';
 const SES_KEY = 'crane_control_ses';
 const TABLES = ['UNIT','KRU','TS','GERAK','BBM','PETTY','KAS','ABS','CAT','TOOLS','PINJAM','P2H','IZIN','STALK','INSIDEN','USER','SET'];
-const NUMS = {UNIT:['tonase','tarif','stdBbm','minCharge'],TS:['hmAwal','hmAkhir','penalti'],GERAK:['lift','beban'],BBM:['liter','hm','harga','total'],PETTY:['jumlah'],KAS:['jumlah'],KRU:['upahHarian','upahLembur'],ABS:['lembur'],CAT:['tambahan','harga','porsiSiang','porsiMalam'],TOOLS:['kapasitas','jumlah'],PINJAM:['jumlah'],P2H:[],IZIN:['beban','radius','kapChart'],STALK:['peserta'],INSIDEN:[],USER:[],SET:[]};
+const NUMS = {UNIT:['tonase','tarif','stdBbm','minCharge'],TS:['hmAwal','hmAkhir','penalti'],GERAK:['lift','beban'],BBM:['liter','hm','harga','total'],PETTY:['jumlah','qty','harga'],KAS:['jumlah'],KRU:['upahHarian','upahLembur'],ABS:['lembur'],CAT:['tambahan','harga','porsiSiang','porsiMalam'],TOOLS:['kapasitas','jumlah'],PINJAM:['jumlah'],P2H:[],IZIN:['beban','radius','kapChart'],STALK:['peserta'],INSIDEN:[],USER:[],SET:[]};
 const BOOLS = ['deleted','aktif','contoh','pinDefault'];
 const WITA = 8*3600e3;
 const OLD = '2000-01-01T00:00:00.000Z';
@@ -393,7 +394,7 @@ const OLD = '2000-01-01T00:00:00.000Z';
 const ROLES = {pc:'Project Control',admin:'Admin Project',sm:'Site Manager',hse:'Safety Officer',finance:'Finance',direktur:'Direktur'};
 const MENUS = [
   ['beranda','Beranda'],['unit','Unit crane'],['kru','Tenaga kerja'],['absensi','Absensi, lembur & catering'],['gerak','Jam pergerakan'],
-  ['bbm','BBM / fuel'],['tools','Tools & rigging'],['hse','HSE'],['petty','Petty cash'],['kas','Kas proyek'],['laporan','Laporan & cetak'],['pengaturan','Pengaturan']
+  ['bbm','BBM / fuel'],['tools','Tools & rigging'],['hse','HSE'],['petty','Biaya penggantian'],['laporan','Laporan & cetak'],['pengaturan','Pengaturan']
 ];
 const LEVELS = ['Tidak ada','Lihat saja','Input & ubah','Penuh (+hapus)'];
 const DEF_AKSES = {
@@ -412,7 +413,7 @@ const DEF_PROFIL = {
   areas:['Workshop LSA-DSA','NaCl Bulk Storage'],
   jenis:['Rough terrain crane','All terrain crane','Crawler crane','Truck crane','Mobile crane','Lainnya'],
   aktivitas:['Angkat material','Erection struktur baja','Bongkar muat','Pasang precast / beton','Pindah posisi / travel','Setting outrigger & persiapan','Perawatan / servis','Lainnya'],
-  pos:['Sewa crane','BBM','Upah kru','Mob / demob','Alat bantu angkat','Perbaikan & suku cadang','Konsumsi','Transport','ATK & administrasi','Top up petty cash','Lain-lain'],
+  katGanti:['Suku cadang / sparepart','Oli & pelumas','BBM / solar','Perbaikan & servis','Tools & rigging','Biaya operator','Biaya rigger','Biaya kru lainnya','Konsumsi kru','Transport / mob-demob','Lain-lain'],
   sumberBbm:['Tangki proyek','SPBU','Vendor solar'],
   jabatan:['Operator','Rigger','Helper','Signalman','Mekanik','Supervisor','Safety Officer','Admin','Driver','Staff lainnya'],
   jenisTools:['Wire rope sling','Webbing sling','Shackle','Spreader bar / lifting beam','Chain block / lever hoist','Tag line','Load cell','Outrigger pad','Hook / swivel','Lainnya']
@@ -422,7 +423,7 @@ let DB = {}; TABLES.forEach(t => DB[t] = []);
 let META = {url:'', token:'', lastSync:''};
 let SES = null;
 let PAGE = 'beranda';
-let VIEW = {date:'', month:'', unit:'', lapUnit:'', lapTab:'harian', lapDate:'', lapFrom:'', lapTo:'', setTab:'profil', kruJab:''};
+let VIEW = {date:'', month:'', unit:'', lapUnit:'', lapTab:'harian', lapDate:'', lapFrom:'', lapTo:'', setTab:'profil', kruJab:'', gBulan:'', gPemilik:'', gStatus:'', gKlaim:''};
 let MODAL = false, PENDING = false, SYNCING = false, SYNC_STATE = 'local', SYNC_MSG = '';
 let syncTimer = null;
 
@@ -643,7 +644,7 @@ async function tryLogin(){
   if (syncUrl() && !META.lastSync && navigator.onLine){ $('#lgMsg').textContent = 'Mengambil data pengguna dari server…'; await sync(false); }
   const h = hashPin(PIN);
   const u = rows('USER').find(x => x.pinHash === h && x.aktif !== false);
-  if (!u){ PIN = ''; paintPin('PIN tidak dikenal. Coba lagi.'); return; }
+  if (!u){ const b = rows('USER').some(x => x.pinHash === h); PIN = ''; paintPin(b ? 'Akun Anda diblokir. Hubungi Project Control.' : 'PIN tidak dikenal. Coba lagi.'); return; }
   SES = {id:u.id, nama:u.nama, peran:u.peran, t:Date.now()};
   localStorage.setItem(SES_KEY, JSON.stringify(SES)); PIN = '';
   enterApp();
@@ -659,6 +660,7 @@ function enterApp(){
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   if (lv(PAGE) < 1) PAGE = MENUS.map(m => m[0]).find(m => lv(m) >= 1) || 'beranda';
   render();
+  if (u && u.pinDefault) setTimeout(() => { if (!MODAL && SES) formGantiPin(true); }, 500);
 }
 
 /* ================= SHELL ================= */
@@ -675,6 +677,8 @@ function paintShell(){
 }
 function render(src){
   if (!SES) return;
+  const me = byId('USER', SES.id);
+  if (!me || me.deleted || me.aktif === false){ if (MODAL) closeForm(); logout(); toast('Akun Anda diblokir atau dihapus oleh Project Control.', 5000); return; }
   if (MODAL || (src === 'auto' && absDirty())){ PENDING = true; return; }
   PENDING = false;
   if (lv(PAGE) < 1){ $('#main').innerHTML = '<div class="panel empty">Anda tidak punya akses ke menu ini.</div>'; paintShell(); return; }
@@ -714,7 +718,8 @@ function hapus(t, id){
   if (!confirm('Hapus data ini? Data yang dihapus ikut terhapus di semua perangkat setelah sinkron.')) return;
   const r = byId(t, id);
   softDel(t, id);
-  if (r && r.linkId && (t === 'BBM' || t === 'KAS')){ const l = byId('PETTY', r.linkId); if (l && !l.deleted) softDel('PETTY', l.id); }
+  if (r && r.linkId && t === 'BBM'){ const l = byId('PETTY', r.linkId); if (l && !l.deleted) softDel('PETTY', l.id); }
+  if (r && r.linkId && t === 'PETTY'){ const b = byId('BBM', r.linkId); if (b && b.linkId === id) save('BBM', {id:b.id, linkId:''}); }
   toast('Data dihapus'); render();
 }
 const thumb = src => src ? `<img class="thumb" src="${esc(src)}" alt="Foto bukti" onclick="zoom(this.src)">` : '';
@@ -859,6 +864,8 @@ PAGES.beranda = () => {
   if (SES.peran === 'pc'){
     const def = rows('USER').filter(u => u.pinDefault && u.aktif !== false);
     if (def.length) al.push(['warn', `${def.length} pengguna masih memakai PIN bawaan (${def.map(u => esc(u.nama)).join(', ')}). Ganti di Pengaturan › Pengguna & PIN.`]);
+    const gp = rows('USER').filter(u => u.id !== SES.id && u.pinUbah && u.pinOleh === u.nama && Date.now() - new Date(u.pinUbah).getTime() < 3*864e5);
+    if (gp.length) al.push(['info', `PIN diganti oleh pengguna: ${gp.map(u => `<b>${esc(u.nama)}</b> (${waktuWita(u.pinUbah)})`).join(', ')}. PIN baru bisa dilihat di Pengaturan › Pengguna & PIN.`]);
     if (!syncUrl()) al.push(['info', 'Aplikasi belum tersambung ke Google Sheets — data baru tersimpan di perangkat ini. Isi alamat sinkron di Pengaturan › Sinkron & cadangan.']);
   }
   al.push(...berandaAlerts(d));
@@ -885,8 +892,7 @@ PAGES.beranda = () => {
     ['BBM diisi', n1(bbm), 'liter', bbmD.length + ' kali pengisian']
   ];
   if (lv('absensi') >= 1){ const c = porsi(d); tiles.push(['Hadir hari ini', String(rows('ABS').filter(a => a.tanggal === d && nilaiHari(a.kode) > 0).length), 'orang', 'dari ' + workers().length + ' tenaga kerja aktif']); tiles.push(['Porsi catering', String(c.total), 'porsi', c.harga ? rpS(c.rp) : 'harga belum diisi']); }
-  if (lv('petty') >= 1) tiles.push(['Saldo petty cash', rpS(saldo('PETTY')), '', 'Kas kecil di lokasi']);
-  if (lv('kas') >= 1) tiles.push(['Saldo kas proyek', rpS(saldo('KAS')), '', 'Semua periode']);
+  if (lv('petty') >= 1){ const bg = gantiRows().filter(r => stG(r) === 'Belum diklaim'); tiles.push(['Belum diklaim', rpS(jml(bg)), '', bg.length + ' item biaya penggantian']); }
   h += `<section class="row">
     <div class="panel" style="flex:1 1 380px;display:flex;flex-direction:column;gap:12px">
       <div class="ph-head" style="margin:0"><h2 class="h2">Status armada</h2><span class="mono mut" style="font-size:13px">${site.length} unit on site</span></div>
@@ -925,22 +931,15 @@ PAGES.beranda = () => {
     <div class="panel" style="flex:1.3 1 420px"><div class="ph-head"><h2 class="h2">Kru bertugas</h2></div>${crewRows ? `<div class="tbwrap"><table class="tb" style="min-width:460px"><thead><tr><th>Unit</th><th>Operator</th><th>Rigger</th><th>Helper</th><th class="n">Shift</th></tr></thead><tbody>${crewRows}</tbody></table></div>` : '<div class="empty">Belum ada timesheet kru pada tanggal ini.</div>'}</div>
     <div class="panel" style="flex:1 1 320px"><div class="ph-head"><h2 class="h2">Pemakaian BBM</h2><span class="mut" style="font-size:12px">dibanding standar L/jam unit</span></div>${fuelRows || '<div class="empty">Belum ada pengisian BBM pada tanggal ini.</div>'}</div></section>`;
 
-  // keuangan
+  // biaya penggantian (klaim ke pemilik alat)
   const fin = [];
   if (lv('petty') >= 1){
-    const last = rows('PETTY').sort((a,b) => (b.tanggal+b.createdAt).localeCompare(a.tanggal+a.createdAt)).slice(0,5);
-    fin.push(`<div class="panel" style="flex:1 1 340px"><div class="ph-head"><h2 class="h2">Petty cash</h2><a href="#petty" onclick="go('petty');return false" style="font-size:13px">Buka petty cash</a></div>
-      <span class="mut" style="font-size:12px">Saldo saat ini</span><div class="big" style="margin-bottom:10px">${rp(saldo('PETTY'))}</div>
-      ${last.length ? `<table class="tb"><tbody>${last.map(r => `<tr><td>${esc(r.keterangan)}<div class="mut" style="font-size:12px">${tgl(r.tanggal)} · ${esc(r.pos||'')}</div></td><td class="n ${r.jenis==='Masuk'?'pos':'neg'}">${r.jenis==='Masuk'?'+':'−'}${rpS(r.jumlah)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Belum ada transaksi.</div>'}</div>`);
-  }
-  if (lv('kas') >= 1){
-    const m = d.slice(0,7), K = rows('KAS').filter(r => (r.tanggal||'').slice(0,7) === m);
-    const msk = K.filter(r => r.jenis === 'Masuk').reduce((a,r) => a + (Number(r.jumlah)||0), 0), klr = K.filter(r => r.jenis !== 'Masuk').reduce((a,r) => a + (Number(r.jumlah)||0), 0);
-    const bp = {}; K.filter(r => r.jenis !== 'Masuk').forEach(r => bp[r.pos||'Lain-lain'] = (bp[r.pos||'Lain-lain']||0) + (Number(r.jumlah)||0));
-    const arr = Object.entries(bp).sort((a,b) => b[1]-a[1]), mx = arr.length ? arr[0][1] : 1;
-    fin.push(`<div class="panel" style="flex:1.3 1 420px"><div class="ph-head"><h2 class="h2">Kas proyek · ${blnNama(m)}</h2><a href="#kas" onclick="go('kas');return false" style="font-size:13px">Buka kas proyek</a></div>
-      <div class="sumgrid" style="margin-bottom:14px"><div><span>Saldo</span><b>${rpS(saldo('KAS'))}</b></div><div><span>Pemasukan bulan ini</span><b class="pos">${rpS(msk)}</b></div><div><span>Pengeluaran bulan ini</span><b class="neg">${rpS(klr)}</b></div></div>
-      ${arr.length ? arr.map(([p,v]) => `<div class="fbar"><span>${esc(p)}</span><div class="t"><div style="width:${(v/mx*100).toFixed(0)}%"></div></div><span class="mono" style="text-align:right">${rpS(v)}</span></div>`).join('') : '<div class="empty">Belum ada pengeluaran bulan ini.</div>'}</div>`);
+    const A = gantiRows(), PM = {};
+    A.filter(r => stG(r) !== 'Sudah dibayar').forEach(r => { const k = pmG(r); const x = PM[k] = PM[k] || {b:0,k:0}; if (stG(r) === 'Belum diklaim') x.b += Number(r.jumlah)||0; else x.k += Number(r.jumlah)||0; });
+    const last = A.slice().sort((a,b) => (b.tanggal+b.createdAt).localeCompare(a.tanggal+a.createdAt)).slice(0,5);
+    fin.push(`<div class="panel" style="flex:1 1 420px"><div class="ph-head"><h2 class="h2">Biaya penggantian</h2><a href="#petty" onclick="go('petty');return false" style="font-size:13px">Buka biaya penggantian</a></div>
+      ${Object.keys(PM).length ? `<table class="tb" style="margin-bottom:10px"><thead><tr><th>Pemilik alat</th><th class="n">Belum diklaim</th><th class="n">Menunggu bayar</th></tr></thead><tbody>${Object.entries(PM).map(([k,x]) => `<tr><td>${esc(k)}</td><td class="n">${rpS(x.b)}</td><td class="n">${rpS(x.k)}</td></tr>`).join('')}</tbody></table>` : '<div class="mut" style="font-size:13px;margin-bottom:10px">Semua biaya sudah dibayar pemilik.</div>'}
+      ${last.length ? `<table class="tb"><tbody>${last.map(r => `<tr><td>${esc(r.uraian||r.keterangan||'')}<div class="mut" style="font-size:12px">${tgl(r.tanggal)} · ${r.unit ? esc(unitKode(r.unit)) + ' · ' : ''}${esc(stG(r))}</div></td><td class="n">${rpS(r.jumlah)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">Belum ada biaya penggantian.</div>'}</div>`);
   }
   h += berandaExtra(d);
   if (fin.length) h += `<section class="row">${fin.join('')}</section>`;
@@ -959,8 +958,8 @@ PAGES.unit = () => {
     <table class="tb" style="font-size:13px"><tbody>
       <tr><td class="mut">Merk / model</td><td>${esc(u.merk||'—')}</td></tr>
       <tr><td class="mut">No. seri / polisi</td><td>${esc(u.noSeri||'—')}</td></tr>
-      <tr><td class="mut">Kepemilikan</td><td>${esc(u.milik||'—')}${u.vendor ? ' · ' + esc(u.vendor) : ''}</td></tr>
-      ${lv('kas')>=1 && u.tarif ? `<tr><td class="mut">Tarif sewa</td><td>${rp(u.tarif)} ${esc(u.satuanTarif||'')}</td></tr>` : ''}
+      <tr><td class="mut">Kepemilikan</td><td>${esc(u.milik||'—')}</td></tr><tr><td class="mut">Pemilik alat</td><td>${esc(u.vendor||'—')}</td></tr>
+      ${canUpah() && u.tarif ? `<tr><td class="mut">Tarif sewa</td><td>${rp(u.tarif)} ${esc(u.satuanTarif||'')}</td></tr>` : ''}
       <tr><td class="mut">Standar BBM</td><td>${u.stdBbm ? n1(u.stdBbm) + ' L/jam' : '—'}</td></tr>
       <tr><td class="mut">Masuk lokasi</td><td>${u.tglMasuk ? tgl(u.tglMasuk) : '—'}</td></tr>
     </tbody></table>
@@ -976,8 +975,8 @@ function formUnit(id){
       {k:'tonase',label:'Kapasitas (ton)',type:'number',ph:'mis. 50'},{k:'merk',label:'Merk / model',ph:'mis. … GR-500EX'},
       {k:'noSeri',label:'No. seri / no. polisi'},{k:'area',label:'Area kerja',type:'select',options:p.areas},
       {k:'statusSite',label:'Status di lokasi',type:'select',req:true,options:['On site','Mobilisasi','Off site']},{k:'tglMasuk',label:'Tanggal masuk lokasi',type:'date'},
-      {k:'milik',label:'Kepemilikan',type:'select',options:['Sewa','Milik sendiri']},{k:'vendor',label:'Vendor / pemilik unit'},
-      {k:'tarif',label:'Tarif sewa (Rp)',type:'number',hint:'Hanya tampil bagi pemegang akses kas proyek'},{k:'satuanTarif',label:'Satuan tarif',type:'select',options:['per jam','per hari','per bulan','lumpsum']},
+      {k:'milik',label:'Kepemilikan',type:'select',options:['Sewa','Milik sendiri']},{k:'vendor',label:'Pemilik alat / vendor sewa',hint:'Tujuan klaim biaya penggantian'},
+      {k:'tarif',label:'Tarif sewa (Rp)',type:'number',hint:'Hanya tampil bagi Project Control, Finance & Direktur'},{k:'satuanTarif',label:'Satuan tarif',type:'select',options:['per jam','per hari','per bulan','lumpsum']},
       {k:'stdBbm',label:'Standar BBM (liter/jam)',type:'number',hint:'Dipakai untuk menandai pemakaian BBM berlebih'},
       {k:'info_owner',type:'info',html:'<b>Untuk rekap timesheet owner</b> — kolom di bawah tampil di kepala rekap (Client, Contract Number, Area, Minimum Charge & tanda tangan pihak client).'},
       {k:'klien',label:'Client / penyewa',ph:'mis. PT. Mega Perkasa Jaya'},{k:'noKontrak',label:'Contract number / PO',ph:'mis. PO - MPJ - 2026 - 0011'},
@@ -1005,6 +1004,7 @@ PAGES.kru = () => {
   h += `<div class="panel"><div class="tbwrap"><table class="tb" style="min-width:720px"><thead><tr><th>Nama</th><th>Jabatan</th><th>Unit utama</th><th>No. HP</th><th>Sertifikat / SIO</th><th>Masa berlaku</th>${up ? '<th class="n">Upah/hari</th><th class="n">Lembur/jam</th>' : ''}<th>Status</th><th></th></tr></thead><tbody>
   ${K.length ? K.map(k => { const c = certInfo(k); return `<tr><td><b>${esc(k.nama)}</b></td><td>${esc(k.jabatan)}</td><td class="mono">${esc(k.unit ? unitKode(k.unit) : '—')}</td><td>${esc(k.hp||'—')}</td><td>${esc(k.sertifikat||'—')}</td><td><span class="tag ${c.cls}">${esc(c.txt)}</span></td>${up ? `<td class="n">${k.upahHarian ? rpS(k.upahHarian) : '—'}</td><td class="n">${k.upahLembur ? rpS(k.upahLembur) : '—'}</td>` : ''}<td>${k.aktif === false ? '<span class="tag">Nonaktif</span>' : '<span class="tag ok">Aktif</span>'}</td><td class="act">${actBtns('KRU', k.id, 'kru', 'formKru')}</td></tr>`; }).join('') : `<tr><td colspan="${up ? 10 : 8}" class="empty">Belum ada data tenaga kerja.</td></tr>`}
   </tbody></table></div></div>`;
+  h += sectionGantiKru();
   return h;
 };
 function formKru(id){
@@ -1141,7 +1141,7 @@ function formTS(id){
 PAGES.bbm = () => {
   const m = VIEW.month, l = lv('bbm'), U = units();
   const B = rows('BBM').filter(b => (b.tanggal||'').slice(0,7) === m && (!VIEW.unit || b.unit === VIEW.unit)).sort((a,b) => (b.tanggal + (b.jam||'')).localeCompare(a.tanggal + (a.jam||'')));
-  let h = head('BBM / fuel', blnNama(m), l >= 2 && U.length ? btn('Catat isi BBM', "formBbm()", 'pri', 'plus') : '');
+  let h = head('BBM / fuel', blnNama(m), (lv('laporan') >= 1 ? btn('Rekap & Excel', "VIEW.lapTab='bbm';VIEW.lapFrom=VIEW.month+'-01';VIEW.lapTo=addDays(addDays(VIEW.month+'-01',32).slice(0,8)+'01',-1);go('laporan')", '', 'print') : '') + (l >= 2 && U.length ? btn('Catat isi BBM', "formBbm()", 'pri', 'plus') : ''));
   h += `<div class="filters"><label>Bulan<input type="month" value="${m}" onchange="VIEW.month=this.value||today().slice(0,7);render()"></label><label>Unit<select onchange="VIEW.unit=this.value;render()">${opts(U.map(u => [u.id, u.kode]), VIEW.unit, 'Semua unit')}</select></label></div>`;
   const G = rows('GERAK').filter(g => (g.tanggal||'').slice(0,7) === m && g.status === 'Operasi');
   const rek = U.filter(u => !VIEW.unit || u.id === VIEW.unit).map(u => { const lt = B.filter(b => b.unit === u.id).reduce((a,b) => a + (Number(b.liter)||0), 0), jo = G.filter(g => g.unit === u.id).reduce((a,g) => a + dur(g), 0); return {u, lt, jo, r: jo ? lt/jo : 0}; }).filter(x => x.lt || x.jo);
@@ -1150,7 +1150,7 @@ PAGES.bbm = () => {
   h += `<section class="panel"><div class="ph-head"><h2 class="h2">Rasio per unit</h2><span class="mut" style="font-size:12px">liter diisi ÷ jam operasi tercatat (indikasi)</span></div><div class="tbwrap"><table class="tb" style="min-width:560px"><thead><tr><th>Unit</th><th class="n">BBM diisi</th><th class="n">Jam operasi</th><th class="n">L/jam</th><th class="n">Standar</th><th></th></tr></thead><tbody>
     ${rek.length ? rek.map(x => `<tr><td class="mono"><b>${esc(x.u.kode)}</b></td><td class="n">${n1(x.lt)} L</td><td class="n">${n1(x.jo)} j</td><td class="n">${x.jo ? n1(x.r) : '—'}</td><td class="n">${x.u.stdBbm ? n1(x.u.stdBbm) : '—'}</td><td>${x.u.stdBbm && x.jo && x.r > x.u.stdBbm ? '<span class="pill" style="background:var(--bd)">Di atas standar</span>' : ''}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">Belum ada data bulan ini.</td></tr>'}</tbody></table></div></section>`;
   h += `<section class="panel"><div class="ph-head"><h2 class="h2">Log pengisian</h2></div><div class="tbwrap"><table class="tb" style="min-width:880px"><thead><tr><th>Tanggal</th><th>Unit</th><th class="n">Liter</th><th class="n">HM</th><th>Sumber</th><th class="n">Harga/L</th><th class="n">Total</th><th>Petugas</th><th>Nota</th><th></th></tr></thead><tbody>
-    ${B.length ? B.map(b => `<tr><td>${tgl(b.tanggal)}<div class="mut mono" style="font-size:12px">${esc(b.jam||'')}</div></td><td class="mono"><b>${esc(unitKode(b.unit))}</b></td><td class="n">${n1(b.liter)}</td><td class="n">${b.hm ? n1(b.hm) : '—'}</td><td>${esc(b.sumber||'')}${b.linkId ? ' <span class="tag">petty cash</span>' : ''}</td><td class="n">${b.harga ? rpS(b.harga) : '—'}</td><td class="n">${b.total ? rpS(b.total) : '—'}</td><td>${esc(b.petugas||'')}</td><td>${thumb(b.nota)}</td><td class="act">${actBtns('BBM', b.id, 'bbm', 'formBbm')}</td></tr>`).join('') : '<tr><td colspan="10" class="empty">Belum ada pengisian BBM.</td></tr>'}</tbody></table></div></section>`;
+    ${B.length ? B.map(b => `<tr><td>${tgl(b.tanggal)}<div class="mut mono" style="font-size:12px">${esc(b.jam||'')}</div></td><td class="mono"><b>${esc(unitKode(b.unit))}</b></td><td class="n">${n1(b.liter)}</td><td class="n">${b.hm ? n1(b.hm) : '—'}</td><td>${esc(b.sumber||'')}${b.linkId ? ' <span class="tag">diklaim</span>' : ''}</td><td class="n">${b.harga ? rpS(b.harga) : '—'}</td><td class="n">${b.total ? rpS(b.total) : '—'}</td><td>${esc(b.petugas||'')}</td><td>${thumb(b.nota)}</td><td class="act">${actBtns('BBM', b.id, 'bbm', 'formBbm')}</td></tr>`).join('') : '<tr><td colspan="10" class="empty">Belum ada pengisian BBM.</td></tr>'}</tbody></table></div></section>`;
   return h;
 };
 function formBbm(id){
@@ -1163,93 +1163,35 @@ function formBbm(id){
     {k:'harga',label:'Harga per liter (Rp)',type:'number'},{k:'total',label:'Total (Rp)',type:'number',hint:'Terisi otomatis dari liter × harga'},
     {k:'petugas',label:'Petugas / pengisi'},
   ];
-  if (!id && lv('petty') >= 2) fields.push({k:'petty',label:'Catat juga sebagai pengeluaran petty cash?',type:'select',req:true,options:['Tidak','Ya']});
+  if (!id && lv('petty') >= 2) fields.push({k:'petty',label:'Dibeli perusahaan & diklaim ke pemilik alat?',type:'select',req:true,options:['Tidak','Ya'],hint:'Ya = otomatis masuk Biaya penggantian'});
   fields.push({k:'nota',label:'Foto nota / flow meter',type:'photo'},{k:'ket',label:'Keterangan',type:'textarea',full:true});
   openForm({title: id ? 'Ubah pengisian BBM' : 'Catat isi BBM', val:b, fields,
-    note: b.linkId ? 'Catatan ini terhubung ke transaksi petty cash. Nominal di petty cash ikut diperbarui.' : '',
+    note: b.linkId ? 'Catatan ini terhubung ke biaya penggantian (klaim ke pemilik alat). Nominalnya ikut diperbarui selama belum diklaim.' : '',
     onInput: e => { if (['liter','harga'].includes(e.target.dataset.k)){ const l = Number(fval('liter'))||0, hg = Number(fval('harga'))||0; if (l && hg) fset('total', Math.round(l*hg)); } },
     onSave: v => {
       if (!(v.liter > 0)) return 'Jumlah liter harus lebih dari 0.';
       const ingin = v.petty === 'Ya'; delete v.petty;
-      if (ingin && !(v.total > 0)) return 'Isi harga atau total rupiah supaya bisa dicatat di petty cash.';
+      if (ingin && !(v.total > 0)) return 'Isi harga atau total rupiah supaya bisa diklaim ke pemilik alat.';
+      if (ingin && !pemilikUnit(v.unit)) return 'Pemilik alat untuk unit ini belum diisi. Isi dulu di menu Unit crane › Ubah › Pemilik alat.';
       const rec = save('BBM', Object.assign(v, {id}));
-      if (ingin){ const pc = save('PETTY', {tanggal:v.tanggal, jenis:'Keluar', pos:'BBM', unit:v.unit, keterangan:`Solar ${n1(v.liter)} L · ${unitKode(v.unit)}`, jumlah:v.total, nota:v.nota, linkId:rec.id}); save('BBM', {id:rec.id, linkId:pc.id}); }
-      else if (rec.linkId){ const pc = byId('PETTY', rec.linkId); if (pc && !pc.deleted) save('PETTY', {id:pc.id, tanggal:v.tanggal, jumlah:v.total || pc.jumlah, unit:v.unit, keterangan:`Solar ${n1(v.liter)} L · ${unitKode(v.unit)}`}); }
+      const ur = `Solar ${n1(v.liter)} L · ${unitKode(v.unit)}${v.sumber ? ' · ' + v.sumber : ''}`;
+      if (ingin){ const pc = save('PETTY', {tipe:'ganti', jenis:'Keluar', status:'Belum diklaim', tanggal:v.tanggal, unit:v.unit, pemilik:pemilikUnit(v.unit), kategori:'BBM / solar', uraian:ur, keterangan:ur, qty:v.liter, satuan:'liter', harga:v.harga || '', jumlah:v.total, nota:v.nota, dibeli:v.petugas || SES.nama, linkId:rec.id}); save('BBM', {id:rec.id, linkId:pc.id}); }
+      else if (rec.linkId){ const pc = byId('PETTY', rec.linkId); if (pc && !pc.deleted && stG(pc) === 'Belum diklaim') save('PETTY', {id:pc.id, tanggal:v.tanggal, jumlah:v.total || pc.jumlah, qty:v.liter, harga:v.harga || '', unit:v.unit, uraian:ur, keterangan:ur}); }
       toast('Pengisian BBM tersimpan');
     },
     onDelete: id && lv('bbm') >= 3 ? () => hapus('BBM', id) : null
   });
 }
 
-/* ================= PETTY CASH & KAS ================= */
-function ledger(t){
-  const all = rows(t).sort((a,b) => (a.tanggal + a.createdAt).localeCompare(b.tanggal + b.createdAt));
-  let s = 0;
-  return all.map(r => { s += (r.jenis === 'Masuk' ? 1 : -1) * (Number(r.jumlah)||0); return Object.assign({}, r, {_saldo:s}); });
-}
-function pageKeu(t, menu, title, sub){
-  const m = VIEW.month, l = lv(menu);
-  const all = ledger(t), M = all.filter(r => (r.tanggal||'').slice(0,7) === m);
-  const msk = M.filter(r => r.jenis === 'Masuk').reduce((a,r) => a + (Number(r.jumlah)||0), 0), klr = M.filter(r => r.jenis !== 'Masuk').reduce((a,r) => a + (Number(r.jumlah)||0), 0);
-  const fn = t === 'PETTY' ? 'formPetty' : 'formKas';
-  let h = head(title, sub + ' · ' + blnNama(m), l >= 2 ? btn('Dana masuk', `${fn}(null,'Masuk')`, '', 'plus') + btn('Pengeluaran', `${fn}(null,'Keluar')`, 'pri', 'plus') : '');
-  h += monthNav();
-  h += `<div class="sumgrid"><div><span>Saldo saat ini</span><b>${rp(saldo(t))}</b></div><div><span>Masuk ${blnNama(m)}</span><b class="pos">${rp(msk)}</b></div><div><span>Keluar ${blnNama(m)}</span><b class="neg">${rp(klr)}</b></div><div><span>Transaksi</span><b>${M.length}</b></div></div>`;
-  const bp = {}; M.filter(r => r.jenis !== 'Masuk').forEach(r => bp[r.pos||'Lain-lain'] = (bp[r.pos||'Lain-lain']||0) + (Number(r.jumlah)||0));
-  const arr = Object.entries(bp).sort((a,b) => b[1]-a[1]), mx = arr.length ? arr[0][1] : 1;
-  if (arr.length) h += `<section class="panel"><div class="ph-head"><h2 class="h2">Pengeluaran per pos biaya</h2></div>${arr.map(([p,v]) => `<div class="fbar"><span>${esc(p)}</span><div class="t"><div style="width:${(v/mx*100).toFixed(0)}%"></div></div><span class="mono" style="text-align:right">${rpS(v)}</span></div>`).join('')}</section>`;
-  const kas = t === 'KAS';
-  h += `<section class="panel"><div class="ph-head"><h2 class="h2">Buku ${title.toLowerCase()}</h2></div><div class="tbwrap"><table class="tb" style="min-width:860px"><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Pos biaya</th>${kas ? '<th>Pihak / metode</th>' : '<th>Unit</th>'}<th class="n">Masuk</th><th class="n">Keluar</th><th class="n">Saldo</th><th>Bukti</th><th></th></tr></thead><tbody>
-    ${M.length ? M.slice().reverse().map(r => `<tr><td>${tgl(r.tanggal)}</td><td>${esc(r.keterangan)}${r.linkId ? ' <span class="tag">otomatis</span>' : ''}<div class="mut" style="font-size:12px">${esc(r.updatedBy||'')}</div></td><td>${esc(r.jenis==='Masuk' ? (r.pos||'Dana masuk') : (r.pos||''))}</td>${kas ? `<td>${esc(r.pihak||'')}<div class="mut" style="font-size:12px">${esc(r.metode||'')}</div></td>` : `<td class="mono">${r.unit ? esc(unitKode(r.unit)) : ''}</td>`}<td class="n pos">${r.jenis==='Masuk' ? rpS(r.jumlah) : ''}</td><td class="n neg">${r.jenis!=='Masuk' ? rpS(r.jumlah) : ''}</td><td class="n">${rpS(r._saldo)}</td><td>${thumb(r.bukti || r.nota)}</td><td class="act">${actBtns(t, r.id, menu, fn)}</td></tr>`).join('') : '<tr><td colspan="9" class="empty">Belum ada transaksi bulan ini.</td></tr>'}
-  </tbody></table></div></section>`;
-  return h;
-}
-PAGES.petty = () => pageKeu('PETTY', 'petty', 'Petty cash', 'Kas kecil di lokasi');
-PAGES.kas = () => pageKeu('KAS', 'kas', 'Kas proyek', 'Dana operasional proyek');
-function formPetty(id, jenis){
-  const p = P(), r = id ? byId('PETTY', id) : {tanggal:VIEW.date, jenis:jenis || 'Keluar'};
-  const masuk = r.jenis === 'Masuk';
-  openForm({title: id ? 'Ubah transaksi petty cash' : (masuk ? 'Dana masuk petty cash' : 'Pengeluaran petty cash'), val:r,
-    note: r.linkId ? 'Transaksi ini dibuat otomatis dari menu lain. Mengubah nominal di sini tidak mengubah catatan asalnya.' : '',
-    fields:[
-      {k:'tanggal',label:'Tanggal',type:'date',req:true},{k:'jenis',label:'Jenis',type:'select',req:true,options:['Keluar','Masuk']},
-      {k:'pos',label:'Pos biaya / sumber dana',type:'select',options: masuk ? ['Top up dari kas proyek','Pengembalian sisa','Lainnya'] : p.pos},{k:'jumlah',label:'Jumlah (Rp)',type:'number',req:true},
-      {k:'keterangan',label:'Keterangan',req:true,full:true,ph:'mis. beli shackle 3/4", makan kru lembur'},{k:'unit',label:'Unit terkait (opsional)',type:'select',options:units().map(u => [u.id, u.kode])},
-      {k:'nota',label:'Foto nota',type:'photo'}
-    ],
-    onSave: v => { if (!(v.jumlah > 0)) return 'Jumlah harus lebih dari 0.'; if (v.jenis === 'Keluar' && v.jumlah > saldo('PETTY') + (id && r.jenis === 'Keluar' ? Number(r.jumlah)||0 : 0) && !confirm('Pengeluaran melebihi saldo petty cash. Saldo akan minus. Tetap simpan?')) return 'Saldo petty cash tidak cukup.'; save('PETTY', Object.assign(v, {id})); VIEW.month = v.tanggal.slice(0,7); toast('Transaksi tersimpan'); },
-    onDelete: id && lv('petty') >= 3 ? () => hapus('PETTY', id) : null
-  });
-}
-function formKas(id, jenis){
-  const p = P(), r = id ? byId('KAS', id) : {tanggal:VIEW.date, jenis:jenis || 'Keluar', metode:'Transfer'};
-  const masuk = r.jenis === 'Masuk';
-  openForm({title: id ? 'Ubah transaksi kas proyek' : (masuk ? 'Dana masuk kas proyek' : 'Pengeluaran kas proyek'), val:r,
-    note: !id && !masuk ? 'Pilih pos “Top up petty cash” untuk mengisi petty cash — dana masuk di petty cash tercatat otomatis.' : '',
-    fields:[
-      {k:'tanggal',label:'Tanggal',type:'date',req:true},{k:'jenis',label:'Jenis',type:'select',req:true,options:['Keluar','Masuk']},
-      {k:'pos',label:'Pos biaya / sumber dana',type:'select',options: masuk ? ['Dana operasional kantor','Termin / pembayaran klien','Pinjaman / talangan','Lainnya'] : p.pos},{k:'jumlah',label:'Jumlah (Rp)',type:'number',req:true},
-      {k:'keterangan',label:'Keterangan',req:true,full:true},{k:'pihak',label: masuk ? 'Diterima dari' : 'Dibayar kepada'},
-      {k:'metode',label:'Metode',type:'select',options:['Transfer','Tunai','Giro / cek']},{k:'bukti',label:'Foto bukti',type:'photo'}
-    ],
-    onSave: v => {
-      if (!(v.jumlah > 0)) return 'Jumlah harus lebih dari 0.';
-      const rec = save('KAS', Object.assign(v, {id}));
-      const topup = v.jenis === 'Keluar' && v.pos === 'Top up petty cash';
-      if (topup && !rec.linkId){ const pc = save('PETTY', {tanggal:v.tanggal, jenis:'Masuk', pos:'Top up dari kas proyek', keterangan:v.keterangan || 'Top up dari kas proyek', jumlah:v.jumlah, linkId:rec.id}); save('KAS', {id:rec.id, linkId:pc.id}); toast('Tersimpan — petty cash ikut bertambah'); return; }
-      if (rec.linkId){ const pc = byId('PETTY', rec.linkId); if (pc && !pc.deleted){ if (topup) save('PETTY', {id:pc.id, tanggal:v.tanggal, jumlah:v.jumlah}); else softDel('PETTY', pc.id); } }
-      toast('Transaksi tersimpan');
-    },
-    onDelete: id && lv('kas') >= 3 ? () => hapus('KAS', id) : null
-  });
-}
-
 /* ================= LAPORAN ================= */
 PAGES.laporan = () => {
-  const tab = VIEW.lapTab; const T = [['harian','Laporan harian'],['rekap','Rekap unit per periode']];
+  const T = [['harian','Laporan harian'],['rekap','Rekap pemakaian unit']];
   T.push(['owner','Rekap timesheet owner']);
+  let tab = VIEW.lapTab;
   if (lv('absensi') >= 1) T.push(['absensi','Rekap absensi & lembur']);
-  if (lv('petty') >= 1 || lv('kas') >= 1) T.push(['keu','Rekap keuangan']);
+  if (lv('bbm') >= 1) T.push(['bbm','Rekap BBM / fuel']);
+  if (lv('petty') >= 1) T.push(['ganti','Rekap biaya penggantian']);
+  if (!T.some(x => x[0] === tab)) tab = VIEW.lapTab = 'harian';
   let h = head('Laporan & cetak', 'Cetak ke kertas A4 atau simpan sebagai PDF');
   h += `<div class="tabs" role="tablist">${T.map(([k,l]) => `<button role="tab" aria-selected="${tab===k}" class="${tab===k?'on':''}" onclick="VIEW.lapTab='${k}';render()">${l}</button>`).join('')}</div>`;
   if (tab === 'harian'){
@@ -1257,13 +1199,17 @@ PAGES.laporan = () => {
     h += `<div class="panel" style="background:#fff;color:#111;overflow-x:auto"><div style="min-width:720px">${htmlHarian(VIEW.lapDate, true)}</div></div>`;
   } else if (tab === 'owner'){
     h += pageOwner();
+  } else if (tab === 'bbm'){
+    h += pageBbmLap();
+  } else if (tab === 'ganti'){
+    h += pageGanti();
   } else if (tab === 'absensi'){
     h += `<div class="filters"><label>Bulan<input type="month" value="${VIEW.month}" onchange="VIEW.month=this.value||today().slice(0,7);render()"></label>${btn('Cetak / PDF', 'cetakAbs()', 'pri', 'print')}${btn('Unduh Excel (CSV)', 'csvAbs()', '', 'dl')}</div>`;
     h += `<div class="panel" style="background:#fff;color:#111;overflow-x:auto"><div style="min-width:1100px;font-size:11px">${htmlAbs(true).replace(/<style>.*?<\/style>/, '')}</div></div>`;
   } else {
     h += `<div class="filters"><label>Dari<input type="date" value="${VIEW.lapFrom}" onchange="VIEW.lapFrom=this.value;render()"></label><label>Sampai<input type="date" value="${VIEW.lapTo}" onchange="VIEW.lapTo=this.value;render()"></label>
-      ${btn('Cetak / PDF', tab === 'rekap' ? 'cetakRekap()' : 'cetakKeu()', 'pri', 'print')}${btn('Unduh Excel (CSV)', tab === 'rekap' ? 'csvRekap()' : 'csvKeu()', '', 'dl')}</div>`;
-    h += `<div class="panel" style="background:#fff;color:#111;overflow-x:auto"><div style="min-width:720px">${tab === 'rekap' ? htmlRekap(true) : htmlKeu(true)}</div></div>`;
+      ${btn('Cetak / PDF', 'cetakRekap()', 'pri', 'print')}${btn('Unduh Excel (CSV)', 'csvRekap()', '', 'dl')}</div>`;
+    h += `<div class="panel" style="background:#fff;color:#111;overflow-x:auto"><div style="min-width:820px">${htmlRekap(true)}</div></div>`;
   }
   return h;
 };
@@ -1296,6 +1242,7 @@ function htmlHarian(d, pv){
   const det = segsOf(d).map(g => [esc(unitKode(g.unit)), esc(g.mulai), esc(g.selesai), {n:n1(dur(g),2)}, esc(g.status), esc(g.aktivitas||''), esc(g.area||''), {n:g.lift||0}, {n: g.beban ? n1(g.beban,2) : '—'}, esc(g.ket||'')]);
   return kop('Laporan harian pemakaian crane', tglPanjang(d), pv)
     + `<h2 style="font-size:14px;margin:10px 0 2px">A. Ringkasan per unit</h2>` + ptable(['Unit','Operator','Rigger','Helper','HM awal','HM akhir','Operasi (j)','Standby (j)','Breakdown (j)','Angkat','BBM (L)'], sumRows, pv)
+    + (gkRows().some(r => r.tanggal === d) ? `<div style="font-size:12px;margin:-6px 0 10px">Pergantian kru: ${gkRows().filter(r => r.tanggal === d).map(gkText).join('; ')}</div>` : '')
     + `<h2 style="font-size:14px;margin:10px 0 2px">B. Rincian pergerakan</h2>` + ptable(['Unit','Mulai','Selesai','Durasi (j)','Status','Aktivitas','Area','Angkat','Beban maks (t)','Keterangan'], det, pv)
     + harianExtra(d, pv)
     + ttd(pv, ['Dibuat oleh<br>Admin Project','Diperiksa oleh<br>Site Manager','Diketahui oleh<br>Pengawas / Klien']) + foot();
@@ -1316,47 +1263,34 @@ function harianExtra(d, pv){
 }
 function dataRekap(){
   const f = VIEW.lapFrom, t = VIEW.lapTo, inR = d => d >= f && d <= t;
-  const G = rows('GERAK').filter(g => inR(g.tanggal)), B = rows('BBM').filter(b => inR(b.tanggal));
+  const G = rows('GERAK').filter(g => inR(g.tanggal)), B = rows('BBM').filter(b => inR(b.tanggal)), TS = rows('TS').filter(x => inR(x.tanggal));
   return units().map(u => {
     const s = G.filter(g => g.unit === u.id), l = B.filter(b => b.unit === u.id).reduce((a,b) => a + (Number(b.liter)||0), 0), op = jamStatus(s,'Operasi');
-    return {u, hari:new Set(s.filter(g => g.status === 'Operasi').map(g => g.tanggal)).size, op, sb:jamStatus(s,'Standby'), is:jamStatus(s,'Istirahat'), bd:jamStatus(s,'Breakdown'), lift:s.reduce((a,g) => a + (Number(g.lift)||0), 0), l, r: op ? l/op : 0};
+    const ts = TS.filter(x => x.unit === u.id), hA = ts.map(x => x.hmAwal).filter(x => x !== '' && x != null).map(Number), hB = ts.map(x => x.hmAkhir).filter(x => x !== '' && x != null).map(Number);
+    const hmA = hA.length ? Math.min(...hA) : null, hmB = hB.length ? Math.max(...hB) : null;
+    return {u, hari:new Set(s.filter(g => g.status === 'Operasi').map(g => g.tanggal)).size, op, sb:jamStatus(s,'Standby'), is:jamStatus(s,'Istirahat'), bd:jamStatus(s,'Breakdown'), lift:s.reduce((a,g) => a + (Number(g.lift)||0), 0), l, r: op ? l/op : 0, hmA, hmB, jhm: hmA != null && hmB != null && hmB > hmA ? hmB - hmA : 0};
   });
 }
 function htmlRekap(pv){
   const D = dataRekap();
-  const body = D.map(x => [`<b>${esc(x.u.kode)}</b>`, esc(x.u.jenis||''), {n: x.u.tonase ? n1(x.u.tonase) : '—'}, {n:x.hari}, {n:n1(x.op)}, {n:n1(x.sb)}, {n:n1(x.bd)}, {n:x.lift}, {n:n1(x.l)}, {n: x.op ? n1(x.r) : '—'}, {n: x.u.stdBbm ? n1(x.u.stdBbm) : '—'}]);
-  const tot = D.reduce((a,x) => ({op:a.op+x.op, sb:a.sb+x.sb, bd:a.bd+x.bd, lift:a.lift+x.lift, l:a.l+x.l}), {op:0,sb:0,bd:0,lift:0,l:0});
-  if (D.length) body.push(['<b>Total</b>','','','',{n:'<b>'+n1(tot.op)+'</b>'},{n:'<b>'+n1(tot.sb)+'</b>'},{n:'<b>'+n1(tot.bd)+'</b>'},{n:'<b>'+tot.lift+'</b>'},{n:'<b>'+n1(tot.l)+'</b>'},'','']);
-  return kop('Rekap pemakaian crane', tgl(VIEW.lapFrom) + ' s.d. ' + tgl(VIEW.lapTo), pv) + ptable(['Unit','Jenis','Ton','Hari kerja','Operasi (j)','Standby (j)','Breakdown (j)','Angkat','BBM (L)','L/jam','Std L/jam'], body, pv) + ttd(pv, ['Dibuat oleh','Diperiksa oleh','Disetujui oleh']) + foot();
-}
-function dataKeu(){
-  const f = VIEW.lapFrom, t = VIEW.lapTo, out = [];
-  [['PETTY','petty','Petty cash'],['KAS','kas','Kas proyek']].forEach(([tb,m,l]) => { if (lv(m) < 1) return; rows(tb).filter(r => r.tanggal >= f && r.tanggal <= t).forEach(r => out.push(Object.assign({buku:l}, r))); });
-  return out.sort((a,b) => (a.tanggal + a.buku).localeCompare(b.tanggal + b.buku));
-}
-function htmlKeu(pv){
-  const D = dataKeu(); let h = kop('Rekap keuangan proyek', tgl(VIEW.lapFrom) + ' s.d. ' + tgl(VIEW.lapTo), pv);
-  ['Petty cash','Kas proyek'].forEach(bk => {
-    const X = D.filter(r => r.buku === bk); if (!X.length) return;
-    const bp = {}; X.filter(r => r.jenis !== 'Masuk').forEach(r => bp[r.pos||'Lain-lain'] = (bp[r.pos||'Lain-lain']||0) + (Number(r.jumlah)||0));
-    const msk = X.filter(r => r.jenis === 'Masuk').reduce((a,r) => a + (Number(r.jumlah)||0), 0), klr = X.filter(r => r.jenis !== 'Masuk').reduce((a,r) => a + (Number(r.jumlah)||0), 0);
-    h += `<h2 style="font-size:14px;margin:10px 0 2px">${bk}</h2>` + ptable(['Pos biaya','Jumlah (Rp)'], Object.entries(bp).sort((a,b) => b[1]-a[1]).map(([p,v]) => [esc(p), {n:rp(v)}]).concat([['<b>Total keluar</b>', {n:'<b>'+rp(klr)+'</b>'}], ['Total masuk', {n:rp(msk)}]]), pv);
-  });
-  h += `<h2 style="font-size:14px;margin:10px 0 2px">Daftar transaksi</h2>` + ptable(['Tanggal','Buku','Jenis','Pos','Keterangan','Jumlah (Rp)'], D.map(r => [tgl(r.tanggal), r.buku, r.jenis, esc(r.pos||''), esc(r.keterangan||''), {n:rp(r.jumlah)}]), pv);
-  return h + ttd(pv, ['Dibuat oleh<br>Finance','Diperiksa oleh<br>Project Control','Disetujui oleh<br>Direktur']) + foot();
+  const body = D.map(x => [`<b>${esc(x.u.kode)}</b><br><small>${esc(x.u.vendor||'')}</small>`, esc(x.u.jenis||''), {n: x.u.tonase ? n1(x.u.tonase) : '—'}, {n:x.hari}, {n: x.hmA != null ? n1(x.hmA) : '—'}, {n: x.hmB != null ? n1(x.hmB) : '—'}, {n: x.jhm ? n1(x.jhm) : '—'}, {n:n1(x.op)}, {n:n1(x.sb)}, {n:n1(x.bd)}, {n:x.lift}, {n:n1(x.l)}, {n: x.op ? n1(x.r) : '—'}, {n: x.u.stdBbm ? n1(x.u.stdBbm) : '—'}]);
+  const tot = D.reduce((a,x) => ({op:a.op+x.op, sb:a.sb+x.sb, bd:a.bd+x.bd, lift:a.lift+x.lift, l:a.l+x.l, jhm:a.jhm+x.jhm}), {op:0,sb:0,bd:0,lift:0,l:0,jhm:0});
+  if (D.length) body.push(['<b>Total</b>','','','','','',{n:'<b>'+n1(tot.jhm)+'</b>'},{n:'<b>'+n1(tot.op)+'</b>'},{n:'<b>'+n1(tot.sb)+'</b>'},{n:'<b>'+n1(tot.bd)+'</b>'},{n:'<b>'+tot.lift+'</b>'},{n:'<b>'+n1(tot.l)+'</b>'},'','']);
+  const GK = gkRows().filter(r => r.tanggal >= VIEW.lapFrom && r.tanggal <= VIEW.lapTo).reverse();
+  return kop('Rekap pemakaian crane', tgl(VIEW.lapFrom) + ' s.d. ' + tgl(VIEW.lapTo), pv) + ptable(['Unit','Jenis','Ton','Hari kerja','HM awal','HM akhir','Jam HM','Operasi (j)','Standby (j)','Breakdown (j)','Angkat','BBM (L)','L/jam','Std L/jam'], body, pv)
+    + `<h2 style="font-size:14px;margin:10px 0 2px">Pergantian operator, rigger & kru</h2>` + ptable(['Tanggal','Unit','Jabatan','Diganti','Pengganti','Alasan','Keterangan'], GK.map(r => [tgl(r.tanggal), esc(unitKode(r.unit)), esc(r.jabatan||''), esc(kruNama(r.lama)||''), esc(kruNama(r.baru)||''), esc(r.alasan||''), esc(r.ket||'')]), pv)
+    + ttd(pv, ['Dibuat oleh','Diperiksa oleh','Disetujui oleh']) + foot();
 }
 function cetak(html){ $('#print').innerHTML = html; setTimeout(() => window.print(), 60); }
 const cetakHarian = () => cetak(htmlHarian(VIEW.lapDate, false));
 const cetakRekap = () => cetak(htmlRekap(false));
-const cetakKeu = () => cetak(htmlKeu(false));
 function csv(name, head, body){
   const c = v => { const s = String(v ?? ''); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
   const num = v => typeof v === 'number' ? String(Math.round(v*100)/100).replace('.', ',') : v;
   const txt = '﻿' + [head].concat(body).map(r => r.map(x => c(num(x))).join(';')).join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], {type:'text/csv;charset=utf-8'})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
-const csvRekap = () => csv(`Rekap_Crane_${VIEW.lapFrom}_${VIEW.lapTo}.csv`, ['Unit','Jenis','Tonase','Hari kerja','Jam operasi','Jam standby','Jam istirahat','Jam breakdown','Angkat','BBM liter','L per jam','Standar L per jam'], dataRekap().map(x => [x.u.kode, x.u.jenis, x.u.tonase || '', x.hari, x.op, x.sb, x.is, x.bd, x.lift, x.l, x.op ? x.r : '', x.u.stdBbm || '']));
-const csvKeu = () => csv(`Keuangan_Crane_${VIEW.lapFrom}_${VIEW.lapTo}.csv`, ['Tanggal','Buku','Jenis','Pos','Keterangan','Unit','Pihak','Metode','Jumlah','Diinput oleh'], dataKeu().map(r => [r.tanggal, r.buku, r.jenis, r.pos || '', r.keterangan || '', r.unit ? unitKode(r.unit) : '', r.pihak || '', r.metode || '', Number(r.jumlah)||0, r.updatedBy || '']));
+const csvRekap = () => csv(`Rekap_Crane_${VIEW.lapFrom}_${VIEW.lapTo}.csv`, ['Unit','Jenis','Pemilik alat','Tonase','Hari kerja','HM awal','HM akhir','Jam HM','Jam operasi','Jam standby','Jam istirahat','Jam breakdown','Angkat','BBM liter','L per jam','Standar L per jam'], dataRekap().map(x => [x.u.kode, x.u.jenis, x.u.vendor || '', x.u.tonase || '', x.hari, x.hmA ?? '', x.hmB ?? '', x.jhm || '', x.op, x.sb, x.is, x.bd, x.lift, x.l, x.op ? x.r : '', x.u.stdBbm || '']));
 </script>
 <script>
 /* ================= LOGO ================= */
@@ -1417,11 +1351,11 @@ function absHarian(l){
   h += `<section class="panel"><div class="ph-head"><h2 class="h2">Catering makan · ${tgl(d)}</h2><div style="display:flex;gap:8px;flex-wrap:wrap">
       ${l >= 2 ? btn('Atur catering', 'formCatering()', 'sm', 'edit') : ''}
       ${fin && c.tunggu ? btn('Setujui tambahan ' + c.tunggu + ' porsi', 'catSetujui()', 'sm pri', 'ok') : ''}
-      ${lv('petty') >= 2 && c.rp && !(cat.pettyId && byId('PETTY', cat.pettyId) && !byId('PETTY', cat.pettyId).deleted) ? btn('Catat bayar di petty cash', 'catBayar()', 'sm') : ''}</div></div>
+      ${lv('petty') >= 2 && c.rp && !(cat.pettyId && byId('PETTY', cat.pettyId) && !byId('PETTY', cat.pettyId).deleted) ? btn('Catat sebagai biaya penggantian', 'catBayar()', 'sm') : ''}</div></div>
     <div class="sumgrid"><div><span>Porsi siang (yang hadir)</span><b>${c.siang}</b></div><div><span>Porsi malam (lembur ≥ ${n1(p.minLemburMakan)} jam)</span><b>${c.malam}</b></div>
       <div><span>Tambahan disetujui</span><b>${c.tamb}</b></div>${c.tunggu ? `<div style="outline:1px solid var(--acc)"><span>Tambahan menunggu Finance</span><b>${c.tunggu}</b></div>` : ''}
       <div><span>Total porsi</span><b style="color:var(--acc)">${c.total}</b></div><div><span>Harga / porsi</span><b>${c.harga ? rp(c.harga) : '—'}</b></div><div><span>Total biaya</span><b>${c.harga ? rp(c.rp) : 'isi harga'}</b></div></div>
-    <p class="mut" style="font-size:13px;margin:12px 0 0">${cat.vendor ? 'Vendor: ' + esc(cat.vendor) + ' · ' : ''}${cat.alasan ? 'Alasan tambahan: ' + esc(cat.alasan) + ' · ' : ''}${cat.pettyId && byId('PETTY', cat.pettyId) && !byId('PETTY', cat.pettyId).deleted ? 'Sudah dicatat di petty cash · ' : ''}Porsi dihitung otomatis dari absensi; tambahan porsi baru dihitung setelah disetujui Finance.</p></section>`;
+    <p class="mut" style="font-size:13px;margin:12px 0 0">${cat.vendor ? 'Vendor: ' + esc(cat.vendor) + ' · ' : ''}${cat.alasan ? 'Alasan tambahan: ' + esc(cat.alasan) + ' · ' : ''}${cat.pettyId && byId('PETTY', cat.pettyId) && !byId('PETTY', cat.pettyId).deleted ? 'Sudah dicatat di biaya penggantian · ' : ''}Porsi dihitung otomatis dari absensi; tambahan porsi baru dihitung setelah disetujui Finance.</p></section>`;
   return h;
 }
 function absChg(e){
@@ -1495,10 +1429,11 @@ function catSetujui(){ const d = VIEW.date; save('CAT', {id:'cat-' + d, status:'
 function catBayar(){
   const d = VIEW.date, c = porsi(d);
   if (!c.rp) return toast('Isi harga per porsi dulu');
-  if (!confirm(`Catat pembayaran catering ${c.total} porsi = ${rp(c.rp)} sebagai pengeluaran petty cash?`)) return;
-  const pc = save('PETTY', {tanggal:d, jenis:'Keluar', pos:'Konsumsi', keterangan:`Catering ${c.total} porsi (${tgl(d)})`, jumlah:c.rp, linkId:'cat-' + d});
+  if (!confirm(`Catat catering ${c.total} porsi = ${rp(c.rp)} sebagai biaya penggantian (diklaim ke pemilik alat)? Pemilik alat diisi di menu Biaya penggantian.`)) return;
+  const ur = `Catering kru ${c.total} porsi (${tgl(d)})`;
+  const pc = save('PETTY', {tipe:'ganti', jenis:'Keluar', status:'Belum diklaim', tanggal:d, pemilik:'', kategori:'Konsumsi kru', uraian:ur, keterangan:ur, qty:c.total, satuan:'porsi', harga:c.harga, jumlah:c.rp, dibeli:SES.nama, linkId:'cat-' + d});
   save('CAT', {id:'cat-' + d, tanggal:d, pettyId:pc.id, porsiSiang:c.siang, porsiMalam:c.malam});
-  toast('Tercatat di petty cash'); render();
+  toast('Tercatat di biaya penggantian — lengkapi pemilik alatnya'); render();
 }
 function dataRekapAbs(m){
   const [y, mm] = m.split('-').map(Number), nd = new Date(Date.UTC(y, mm, 0)).getUTCDate();
@@ -1735,7 +1670,7 @@ function formInsiden(id){
 }
 
 /* ================= BERANDA: ringkasan semua menu ================= */
-const FEED = {UNIT:['unit','Unit'],KRU:['kru','Tenaga kerja'],TS:['gerak','Timesheet'],GERAK:['gerak','Pergerakan'],BBM:['bbm','BBM'],CAT:['absensi','Catering'],TOOLS:['tools','Tools'],PINJAM:['tools','Tools keluar'],P2H:['hse','P2H'],IZIN:['hse','Izin angkat'],STALK:['hse','Safety talk'],INSIDEN:['hse','Insiden'],PETTY:['petty','Petty cash'],KAS:['kas','Kas proyek']};
+const FEED = {UNIT:['unit','Unit'],KRU:['kru','Tenaga kerja'],TS:['gerak','Timesheet'],GERAK:['gerak','Pergerakan'],BBM:['bbm','BBM'],CAT:['absensi','Catering'],TOOLS:['tools','Tools'],PINJAM:['tools','Tools keluar'],P2H:['hse','P2H'],IZIN:['hse','Izin angkat'],STALK:['hse','Safety talk'],INSIDEN:['hse','Insiden'],PETTY:['petty','Biaya penggantian'],KAS:['kru','Pergantian kru']};
 function feedText(t, r){
   switch (t){
     case 'UNIT': return `${r.kode} · ${r.jenis||''}`;
@@ -1750,7 +1685,8 @@ function feedText(t, r){
     case 'IZIN': return `${r.no||''} ${unitKode(r.unit)} · ${n1(r.beban,2)} t (${r.kategori||''})`;
     case 'STALK': return r.topik;
     case 'INSIDEN': return `${r.jenis} · ${r.status||''}`;
-    case 'PETTY': case 'KAS': return `${r.jenis === 'Masuk' ? '+' : '−'}${rpS(r.jumlah)} · ${r.keterangan||''}`;
+    case 'PETTY': return `${r.kategori||''} · ${r.uraian||r.keterangan||''} · ${rpS(r.jumlah)} (${stG(r)})`;
+    case 'KAS': return `${unitKode(r.unit)} · ${r.jabatan||''}: ${kruNama(r.lama)||'—'} → ${kruNama(r.baru)||'—'}`;
   }
   return '';
 }
@@ -1780,7 +1716,7 @@ function berandaExtra(d){
   }
   if (parts.length) h += `<section class="row">${parts.join('')}</section>`;
   const items = [];
-  Object.keys(FEED).forEach(t => { if (lv(FEED[t][0]) < 1) return; DB[t].forEach(r => { if (r.updatedAt && r.updatedAt !== OLD) items.push([t, r]); }); });
+  Object.keys(FEED).forEach(t => { if (lv(FEED[t][0]) < 1) return; DB[t].forEach(r => { if (t === 'PETTY' && r.tipe !== 'ganti') return; if (t === 'KAS' && r.tipe !== 'gantikru') return; if (r.updatedAt && r.updatedAt !== OLD) items.push([t, r]); }); });
   items.sort((a,b) => String(b[1].updatedAt).localeCompare(String(a[1].updatedAt)));
   const wib = s => { const x = new Date(new Date(s).getTime() + WITA).toISOString(); return x.slice(8,10) + '/' + x.slice(5,7) + ' ' + x.slice(11,16); };
   h += `<section class="panel"><div class="ph-head"><h2 class="h2">Catatan terbaru dari semua menu</h2><span class="mut" style="font-size:12px">siapa input apa, kapan</span></div><div class="feed">${items.slice(0,14).map(([t,r]) => `<div><time>${wib(r.updatedAt)}</time><span class="tag">${FEED[t][1]}</span><span style="flex:1;min-width:0">${r.deleted ? '<s class="mut">' : ''}${esc(feedText(t, r))}${r.deleted ? '</s> <span class="mut">(dihapus)</span>' : ''}</span><span class="mut" style="font-size:12px;white-space:nowrap">${esc(r.updatedBy||'')}</span></div>`).join('') || '<div class="mut">Belum ada catatan.</div>'}</div></section>`;
@@ -1910,9 +1846,10 @@ const XLSX = (() => {
   const x = s => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const ci = c => c.split('').reduce((a,ch) => a * 26 + ch.charCodeAt(0) - 64, 0);
   // gaya sel: 0 biasa · 1 judul · 2 tebal · 3 kepala tabel · 4 teks bingkai · 5 tanggal · 6 jam · 7 angka · 8 teks kiri bingkai · 9 angka tebal · 10 teks tebal bingkai · 11 judul alat · 12 ttd tebal tengah · 13 ttd tengah
-  const XF = [[0,0,0,0,''],[0,2,0,0,'center'],[0,1,0,0,''],[0,1,2,1,'center',1],[0,0,0,1,'center'],[164,0,0,1,'center'],[165,0,0,1,'center'],[0,0,0,1,'center'],[0,0,0,1,'left',1],[0,1,0,1,'center'],[0,1,0,1,'center'],[0,3,0,0,'center'],[0,1,0,1,'center'],[0,0,0,1,'center']];
+  // 14 ribuan · 15 ribuan tebal · 16 desimal 1 · 17 teks tengah tanpa bingkai
+  const XF = [[0,0,0,0,''],[0,2,0,0,'center'],[0,1,0,0,''],[0,1,2,1,'center',1],[0,0,0,1,'center'],[164,0,0,1,'center'],[165,0,0,1,'center'],[0,0,0,1,'center'],[0,0,0,1,'left',1],[0,1,0,1,'center'],[0,1,0,1,'center'],[0,3,0,0,'center'],[0,1,0,1,'center'],[0,0,0,1,'center'],[3,0,0,1,'right'],[3,1,0,1,'right'],[166,0,0,1,'right'],[0,0,0,0,'center']];
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-<numFmts count="2"><numFmt numFmtId="164" formatCode="dd\\-mmm\\-yy"/><numFmt numFmtId="165" formatCode="h:mm"/></numFmts>
+<numFmts count="3"><numFmt numFmtId="164" formatCode="dd\\-mmm\\-yy"/><numFmt numFmtId="165" formatCode="h:mm"/><numFmt numFmtId="166" formatCode="#,##0.0"/></numFmts>
 <fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts>
 <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>
 <borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>
@@ -2006,6 +1943,328 @@ function unduhOwner(){
 }
 </script>
 <script>
+/* ================= BIAYA PENGGANTIAN (KLAIM KE PEMILIK ALAT) =================
+   Petty cash & kas proyek tidak dipakai lagi. Pembelian untuk unit crane yang dibayar dulu oleh perusahaan
+   dicatat di sini lalu diklaim ke pemilik alat. Disimpan di tabel PETTY (nama lama, supaya sinkron Google Sheets
+   tetap jalan) dengan tipe:'ganti'. Catatan petty cash / kas lama tetap tersimpan tetapi tidak ditampilkan. */
+const ST_GANTI = ['Belum diklaim','Sudah diklaim','Sudah dibayar'];
+const STC = {'Belum diklaim':'var(--acc)','Sudah diklaim':'var(--sb)','Sudah dibayar':'var(--ok)'};
+const TANPA_PEMILIK = '(pemilik belum diisi)';
+const gantiRows = () => rows('PETTY').filter(r => r.tipe === 'ganti');
+const stG = r => r.status || 'Belum diklaim';
+const pmG = r => r.pemilik || TANPA_PEMILIK;
+const pemilikUnit = id => { const u = byId('UNIT', id); return u ? (u.vendor || '') : ''; };
+const pemilikList = () => [...new Set(units().map(u => u.vendor).concat(gantiRows().map(r => r.pemilik)).filter(Boolean))].sort((a,b) => a.localeCompare(b));
+const stPill = s => `<span class="pill" style="background:${STC[s]||'#3A4552'};color:#14181D">${esc(s)}</span>`;
+const jml = a => a.reduce((s,r) => s + (Number(r.jumlah)||0), 0);
+function klaimList(){
+  const K = {};
+  gantiRows().filter(r => r.noKlaim).forEach(r => { const k = K[r.noKlaim] = K[r.noKlaim] || {no:r.noKlaim, pemilik:r.pemilik||'', tgl:r.tglKlaim||'', items:[]}; k.items.push(r); if ((r.tglKlaim||'') > k.tgl) k.tgl = r.tglKlaim; });
+  return Object.values(K).map(k => Object.assign(k, {total:jml(k.items), lunas:k.items.every(r => stG(r) === 'Sudah dibayar'), tglBayar:k.items.map(r => r.tglBayar||'').sort().pop()})).sort((a,b) => (b.tgl + b.no).localeCompare(a.tgl + a.no));
+}
+function terbilang(n){
+  n = Math.floor(Math.abs(Number(n)||0));
+  const s = ['','satu','dua','tiga','empat','lima','enam','tujuh','delapan','sembilan','sepuluh','sebelas'];
+  const f = x => x < 12 ? s[x] : x < 20 ? f(x - 10) + ' belas' : x < 100 ? f(Math.floor(x/10)) + ' puluh ' + f(x % 10) : x < 200 ? 'seratus ' + f(x - 100) : x < 1000 ? f(Math.floor(x/100)) + ' ratus ' + f(x % 100) : x < 2000 ? 'seribu ' + f(x - 1000) : x < 1e6 ? f(Math.floor(x/1000)) + ' ribu ' + f(x % 1000) : x < 1e9 ? f(Math.floor(x/1e6)) + ' juta ' + f(x % 1e6) : f(Math.floor(x/1e9)) + ' miliar ' + f(x % 1e9);
+  const t = f(n).replace(/\s+/g, ' ').trim();
+  return (t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Nol') + ' rupiah';
+}
+PAGES.petty = () => {
+  const l = lv('petty'), A = gantiRows(), U = units();
+  const F = A.filter(r => (!VIEW.gBulan || (r.tanggal||'').slice(0,7) === VIEW.gBulan) && (!VIEW.gPemilik || pmG(r) === VIEW.gPemilik) && (!VIEW.gStatus || stG(r) === VIEW.gStatus) && (!VIEW.unit || r.unit === VIEW.unit))
+    .sort((a,b) => (b.tanggal + b.createdAt).localeCompare(a.tanggal + a.createdAt));
+  const by = s => A.filter(r => stG(r) === s);
+  let h = head('Biaya penggantian', 'Pembelian untuk crane · diklaim ke pemilik alat', l >= 2 ? btn('Catat biaya', 'formGanti()', 'pri', 'plus') : '');
+  h += `<div class="alert info">${ic('info')}<span>Semua pembelian / biaya untuk unit crane yang dibayar dulu oleh ${esc(P().nama)} dicatat di sini, lalu diklaim ke pemilik alat. Alur: <b>Belum diklaim</b> → <b>Buat klaim</b> (surat klaim dicetak / Excel) → <b>Sudah dibayar</b> oleh pemilik.</span></div>`;
+  h += `<div class="sumgrid"><div><span>Belum diklaim</span><b style="color:var(--acc)">${rp(jml(by('Belum diklaim')))}</b><i class="mut" style="display:block;font-size:12px;font-style:normal">${by('Belum diklaim').length} item</i></div><div><span>Sudah diklaim, menunggu bayar</span><b>${rp(jml(by('Sudah diklaim')))}</b><i class="mut" style="display:block;font-size:12px;font-style:normal">${by('Sudah diklaim').length} item</i></div><div><span>Sudah dibayar pemilik</span><b class="pos">${rp(jml(by('Sudah dibayar')))}</b><i class="mut" style="display:block;font-size:12px;font-style:normal">${by('Sudah dibayar').length} item</i></div><div><span>Total semua biaya</span><b>${rp(jml(A))}</b></div></div>`;
+  const PM = {}; A.forEach(r => { const k = pmG(r); const x = PM[k] = PM[k] || {b:0,k:0,d:0,nb:0}; const s = stG(r), v = Number(r.jumlah)||0; if (s === 'Belum diklaim'){ x.b += v; x.nb++; } else if (s === 'Sudah diklaim') x.k += v; else x.d += v; });
+  const pmRows = Object.entries(PM).sort((a,b) => a[0].localeCompare(b[0]));
+  if (pmRows.length) h += `<section class="panel"><div class="ph-head"><h2 class="h2">Per pemilik alat</h2></div><div class="tbwrap"><table class="tb" style="min-width:640px"><thead><tr><th>Pemilik alat</th><th class="n">Belum diklaim</th><th class="n">Menunggu bayar</th><th class="n">Sudah dibayar</th><th></th></tr></thead><tbody>
+    ${pmRows.map(([k,x]) => `<tr><td><b>${esc(k)}</b></td><td class="n">${rpS(x.b)}${x.nb ? ` <span class="mut" style="font-size:12px">(${x.nb})</span>` : ''}</td><td class="n">${rpS(x.k)}</td><td class="n pos">${rpS(x.d)}</td><td class="act">${l >= 2 && x.nb && k !== TANPA_PEMILIK ? `<button class="btn sm pri" onclick="formKlaim(${esc(JSON.stringify(k))})">Buat klaim</button>` : (k === TANPA_PEMILIK && x.nb ? '<span class="mut" style="font-size:12px">isi pemilik dulu</span>' : '')}</td></tr>`).join('')}</tbody></table></div></section>`;
+  const K = klaimList();
+  if (K.length) h += `<section class="panel"><div class="ph-head"><h2 class="h2">Daftar klaim</h2></div><div class="tbwrap"><table class="tb" style="min-width:720px"><thead><tr><th>No. klaim</th><th>Tanggal</th><th>Pemilik alat</th><th class="n">Item</th><th class="n">Total</th><th>Status</th><th></th></tr></thead><tbody>
+    ${K.map(k => `<tr><td class="mono"><b>${esc(k.no)}</b></td><td>${tgl(k.tgl)}</td><td>${esc(k.pemilik)}</td><td class="n">${k.items.length}</td><td class="n">${rpS(k.total)}</td><td>${k.lunas ? stPill('Sudah dibayar') + (k.tglBayar ? `<div class="mut" style="font-size:12px">${tgl(k.tglBayar)}</div>` : '') : stPill('Sudah diklaim')}</td>
+      <td class="act"><button class="btn sm" onclick="bukaKlaim(${esc(JSON.stringify(k.no))})">${ic('print',16)}Cetak / Excel</button>${l >= 2 && !k.lunas ? ` <button class="btn sm pri" onclick="formBayar(${esc(JSON.stringify(k.no))})">Sudah dibayar</button>` : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
+  h += `<div class="filters"><label>Bulan<input type="month" value="${VIEW.gBulan}" onchange="VIEW.gBulan=this.value;render()"></label>${VIEW.gBulan ? '<button class="btn sm" onclick="VIEW.gBulan=\'\';render()">Semua bulan</button>' : ''}
+    <label>Unit<select onchange="VIEW.unit=this.value;render()">${opts(U.map(u => [u.id, u.kode]), VIEW.unit, 'Semua unit')}</select></label>
+    <label>Pemilik<select onchange="VIEW.gPemilik=this.value;render()">${opts(pemilikList().concat(A.some(r => !r.pemilik) ? [TANPA_PEMILIK] : []), VIEW.gPemilik, 'Semua pemilik')}</select></label>
+    <label>Status<select onchange="VIEW.gStatus=this.value;render()">${opts(ST_GANTI, VIEW.gStatus, 'Semua status')}</select></label></div>`;
+  h += `<section class="panel"><div class="ph-head"><h2 class="h2">Daftar biaya</h2><span class="mut" style="font-size:12px">${F.length} item · ${rp(jml(F))}</span></div><div class="tbwrap"><table class="tb" style="min-width:980px"><thead><tr><th>Tanggal</th><th>Unit</th><th>Pemilik</th><th>Kategori</th><th>Uraian</th><th class="n">Qty</th><th class="n">Harga</th><th class="n">Jumlah</th><th>Status</th><th>Nota</th><th></th></tr></thead><tbody>
+    ${F.length ? F.map(r => `<tr><td>${tgl(r.tanggal)}<div class="mut" style="font-size:12px">${esc(r.updatedBy||'')}</div></td><td class="mono"><b>${r.unit ? esc(unitKode(r.unit)) : '—'}</b></td><td>${esc(r.pemilik||'—')}</td><td>${esc(r.kategori||'')}</td><td>${esc(r.uraian||r.keterangan||'')}${r.linkId ? ' <span class="tag">dari BBM</span>' : ''}${r.toko ? `<div class="mut" style="font-size:12px">${esc(r.toko)}</div>` : ''}</td><td class="n">${r.qty ? n1(r.qty,2) + ' ' + esc(r.satuan||'') : ''}</td><td class="n">${r.harga ? rpS(r.harga) : ''}</td><td class="n"><b>${rpS(r.jumlah)}</b></td><td>${stPill(stG(r))}${r.noKlaim ? `<div class="mut mono" style="font-size:12px">${esc(r.noKlaim)}</div>` : ''}</td><td>${thumb(r.nota)}</td><td class="act">${actBtns('PETTY', r.id, 'petty', 'formGanti')}</td></tr>`).join('') : '<tr><td colspan="11" class="empty">Belum ada biaya penggantian.</td></tr>'}</tbody></table></div></section>`;
+  return h;
+};
+function formGanti(id, preset){
+  const p = P(), U = units();
+  const r = id ? byId('PETTY', id) : Object.assign({tanggal:VIEW.date, unit:VIEW.unit, pemilik:pemilikUnit(VIEW.unit), status:'Belum diklaim', dibeli:SES.nama, qty:1}, preset || {});
+  openForm({title: id ? 'Ubah biaya penggantian' : 'Catat biaya penggantian', val:r,
+    note: (r.linkId ? 'Biaya ini dibuat otomatis dari catatan BBM. Liter & harga mengikuti catatan BBM bila BBM diubah. ' : '') + 'Pemilik alat terisi otomatis dari data unit (Unit crane › Pemilik alat).',
+    fields:[
+      {k:'tanggal',label:'Tanggal beli',type:'date',req:true},{k:'unit',label:'Unit crane',type:'select',options:U.map(u => [u.id, u.kode + ' · ' + u.jenis])},
+      {k:'pemilik',label:'Pemilik alat (tujuan klaim)',req:true,ph:'mis. PT. Pemilik Crane'},{k:'kategori',label:'Kategori biaya',type:'select',req:true,options:p.katGanti||DEF_PROFIL.katGanti},
+      {k:'uraian',label:'Uraian barang / jasa',req:true,full:true,ph:'mis. Filter solar, oli hidrolik 20 L, uang makan operator'},
+      {k:'qty',label:'Jumlah barang',type:'number'},{k:'satuan',label:'Satuan',ph:'pcs / liter / set'},
+      {k:'harga',label:'Harga satuan (Rp)',type:'number'},{k:'jumlah',label:'Total (Rp)',type:'number',req:true,hint:'Terisi otomatis dari jumlah × harga'},
+      {k:'toko',label:'Dibeli di (toko / vendor)'},{k:'dibeli',label:'Dibeli oleh'},
+      {k:'nota',label:'Foto nota / kwitansi',type:'photo'},
+      {k:'status',label:'Status klaim',type:'select',req:true,options:ST_GANTI},{k:'noKlaim',label:'No. klaim',ph:'terisi saat klaim dibuat'},
+      {k:'tglKlaim',label:'Tanggal klaim',type:'date'},{k:'tglBayar',label:'Tanggal dibayar pemilik',type:'date'},
+      {k:'ket',label:'Keterangan',type:'textarea',full:true}
+    ],
+    onChange: e => { if (e.target.dataset.k === 'unit'){ const pm = pemilikUnit(e.target.value); if (pm) fset('pemilik', pm); } },
+    onInput: e => { if (['qty','harga'].includes(e.target.dataset.k)){ const q = Number(fval('qty'))||0, hg = Number(fval('harga'))||0; if (q && hg) fset('jumlah', Math.round(q*hg)); } },
+    onSave: v => {
+      if (!(v.jumlah > 0)) return 'Total harus lebih dari 0.';
+      if (v.status !== 'Belum diklaim' && !v.noKlaim) return 'Isi No. klaim, atau pakai tombol "Buat klaim" di halaman Biaya penggantian.';
+      if (v.status !== 'Belum diklaim' && !v.tglKlaim) v.tglKlaim = today();
+      if (v.status === 'Sudah dibayar' && !v.tglBayar) v.tglBayar = today();
+      if (v.status === 'Belum diklaim'){ v.noKlaim = ''; v.tglKlaim = ''; v.tglBayar = ''; }
+      save('PETTY', Object.assign(v, {id, tipe:'ganti', jenis:'Keluar', keterangan:v.uraian}));
+      toast('Biaya penggantian tersimpan');
+    },
+    onDelete: id && lv('petty') >= 3 ? () => hapus('PETTY', id) : null
+  });
+}
+function noKlaimBaru(d){
+  const pre = 'KLM-' + d.slice(0,7).replace('-', '') + '-';
+  const mx = DB.PETTY.reduce((a,r) => { const m = String(r.noKlaim||'').startsWith(pre) ? parseInt(String(r.noKlaim).slice(pre.length), 10) : 0; return Math.max(a, m || 0); }, 0);
+  return pre + String(mx + 1).padStart(2, '0');
+}
+function formKlaim(pemilik){
+  const B = gantiRows().filter(r => stG(r) === 'Belum diklaim' && r.pemilik === pemilik);
+  if (!B.length) return toast('Tidak ada biaya yang belum diklaim untuk ' + pemilik);
+  const d = today();
+  openForm({title:'Buat klaim ke ' + pemilik, val:{sampai:d, tglKlaim:d, noKlaim:noKlaimBaru(d)}, saveLabel:'Buat klaim',
+    fields:[
+      {k:'info',type:'info',html:`Ada <b>${B.length} item</b> belum diklaim senilai <b>${rp(jml(B))}</b> (${tgl(B.map(r => r.tanggal).sort()[0])} s.d. ${tgl(B.map(r => r.tanggal).sort().pop())}). Semua item sampai tanggal di bawah akan dimasukkan ke klaim ini dan statusnya menjadi <b>Sudah diklaim</b>.`},
+      {k:'sampai',label:'Masukkan biaya sampai tanggal',type:'date',req:true},{k:'noKlaim',label:'No. klaim',req:true},{k:'tglKlaim',label:'Tanggal klaim',type:'date',req:true}
+    ],
+    onSave: v => {
+      const X = B.filter(r => r.tanggal <= v.sampai); if (!X.length) return 'Tidak ada biaya sampai tanggal tersebut.';
+      if (gantiRows().some(r => r.noKlaim === v.noKlaim && r.pemilik !== pemilik)) return 'No. klaim ini sudah dipakai untuk pemilik lain.';
+      X.forEach(r => save('PETTY', {id:r.id, status:'Sudah diklaim', noKlaim:v.noKlaim, tglKlaim:v.tglKlaim}, true)); scheduleSync();
+      toast(`Klaim ${v.noKlaim} dibuat: ${X.length} item · ${rp(jml(X))}`);
+      bukaKlaim(v.noKlaim, true);
+    }
+  });
+}
+function bukaKlaim(no, tanpaRender){ VIEW.lapTab = 'ganti'; VIEW.gKlaim = no; PAGE = 'laporan'; if (!tanpaRender){ render(); window.scrollTo(0,0); } }
+function formBayar(no){
+  const X = gantiRows().filter(r => r.noKlaim === no && stG(r) !== 'Sudah dibayar');
+  if (!X.length) return toast('Klaim ini sudah lunas');
+  openForm({title:'Klaim ' + no + ' sudah dibayar', val:{tglBayar:today()}, saveLabel:'Tandai dibayar',
+    fields:[{k:'info',type:'info',html:`${X.length} item senilai <b>${rp(jml(X))}</b> akan ditandai <b>Sudah dibayar</b> oleh ${esc(X[0].pemilik||'pemilik alat')}.`},{k:'tglBayar',label:'Tanggal dibayar',type:'date',req:true}],
+    onSave: v => { X.forEach(r => save('PETTY', {id:r.id, status:'Sudah dibayar', tglBayar:v.tglBayar}, true)); scheduleSync(); toast('Klaim ' + no + ' ditandai sudah dibayar'); }
+  });
+}
+function dataGanti(){
+  if (VIEW.gKlaim) return gantiRows().filter(r => r.noKlaim === VIEW.gKlaim).sort((a,b) => (a.tanggal + a.createdAt).localeCompare(b.tanggal + b.createdAt));
+  const f = VIEW.lapFrom, t = VIEW.lapTo;
+  return gantiRows().filter(r => r.tanggal >= f && r.tanggal <= t && (!VIEW.gPemilik || pmG(r) === VIEW.gPemilik) && (!VIEW.gStatus || stG(r) === VIEW.gStatus)).sort((a,b) => (a.tanggal + a.createdAt).localeCompare(b.tanggal + b.createdAt));
+}
+function pageGanti(){
+  const K = klaimList();
+  let h = `<div class="filters"><label>No. klaim<select onchange="VIEW.gKlaim=this.value;render()">${opts(K.map(k => [k.no, k.no + ' · ' + k.pemilik]), VIEW.gKlaim, 'Semua (pakai periode)')}</select></label>`;
+  if (!VIEW.gKlaim) h += `<label>Dari<input type="date" value="${VIEW.lapFrom}" onchange="VIEW.lapFrom=this.value;render()"></label><label>Sampai<input type="date" value="${VIEW.lapTo}" onchange="VIEW.lapTo=this.value;render()"></label>
+    <label>Pemilik<select onchange="VIEW.gPemilik=this.value;render()">${opts(pemilikList().concat(gantiRows().some(r => !r.pemilik) ? [TANPA_PEMILIK] : []), VIEW.gPemilik, 'Semua pemilik')}</select></label>
+    <label>Status<select onchange="VIEW.gStatus=this.value;render()">${opts(ST_GANTI, VIEW.gStatus, 'Semua status')}</select></label>`;
+  h += `${btn('Cetak / PDF', 'cetak(htmlGanti(false))', 'pri', 'print')}${btn('Unduh Excel', 'unduhGanti()', '', 'dl')}</div>`;
+  return h + `<div class="panel" style="background:#fff;color:#111;overflow-x:auto"><div style="min-width:760px">${htmlGanti(true)}</div></div>`;
+}
+function htmlGanti(pv){
+  const D = dataGanti(), k = VIEW.gKlaim ? klaimList().find(x => x.no === VIEW.gKlaim) : null;
+  const pm = [...new Set(D.map(pmG))];
+  const sub = k ? `No. ${esc(k.no)} · tanggal ${tgl(k.tgl)}` : tgl(VIEW.lapFrom) + ' s.d. ' + tgl(VIEW.lapTo);
+  let h = kop(k ? 'Klaim biaya penggantian' : 'Rekap biaya penggantian', sub, pv);
+  if (pm.length === 1) h += `<p style="font-size:13px;margin:4px 0 8px">Kepada: <b>${esc(pm[0])}</b><br>Dengan hormat, berikut rincian biaya untuk unit crane yang telah dibayarkan terlebih dahulu oleh ${esc(P().nama)} dan mohon dapat diganti:</p>`;
+  const tot = jml(D);
+  h += ptable(['No','Tanggal','Unit','Kategori','Uraian','Qty','Harga (Rp)','Jumlah (Rp)', k ? 'Nota' : 'Status'], D.map((r,i) => [{n:i+1}, tgl(r.tanggal), esc(r.unit ? unitKode(r.unit) : '—'), esc(r.kategori||''), esc(r.uraian||r.keterangan||'') + (pm.length > 1 ? `<br><small>${esc(pmG(r))}</small>` : ''), {n: r.qty ? n1(r.qty,2) + ' ' + esc(r.satuan||'') : ''}, {n: r.harga ? rp(r.harga).slice(3) : ''}, {n:rp(r.jumlah).slice(3)}, k ? (r.nota ? 'Ada' : '—') : esc(stG(r)) + (r.noKlaim ? '<br><small>' + esc(r.noKlaim) + '</small>' : '')]).concat(D.length ? [['','','','','<b>TOTAL</b>','','',{n:'<b>' + rp(tot) + '</b>'},'']] : []), pv);
+  if (D.length) h += `<p style="font-size:13px;margin:-6px 0 10px"><i>Terbilang: ${terbilang(tot)}</i></p>`;
+  const kt = {}; D.forEach(r => kt[r.kategori||'Lain-lain'] = (kt[r.kategori||'Lain-lain']||0) + (Number(r.jumlah)||0));
+  if (Object.keys(kt).length > 1) h += `<h2 style="font-size:14px;margin:6px 0 2px">Ringkasan per kategori</h2>` + ptable(['Kategori','Jumlah (Rp)'], Object.entries(kt).sort((a,b) => b[1]-a[1]).map(([a,b]) => [esc(a), {n:rp(b)}]), pv);
+  h += ttd(pv, ['Dibuat oleh<br>Admin Project','Diperiksa oleh<br>Project Control','Disetujui oleh<br>Pemilik alat']);
+  const N = D.filter(r => r.nota);
+  if (N.length) h += `<h2 style="font-size:14px;margin:16px 0 6px;page-break-before:always">Lampiran foto nota</h2><div style="display:flex;flex-wrap:wrap;gap:10px">${N.map((r,i) => `<figure style="margin:0;width:31%;border:1px solid #999;padding:4px;font-size:11px;break-inside:avoid"><img src="${esc(r.nota)}" alt="" style="width:100%;height:auto"><figcaption>${D.indexOf(r)+1}. ${tgl(r.tanggal)} · ${esc(r.uraian||'')} · ${rp(r.jumlah)}</figcaption></figure>`).join('')}</div>`;
+  return h + foot();
+}
+function unduhGanti(){
+  const D = dataGanti(); if (!D.length) return toast('Tidak ada data untuk diunduh');
+  const k = VIEW.gKlaim ? klaimList().find(x => x.no === VIEW.gKlaim) : null, pm = [...new Set(D.map(pmG))];
+  const xml = xlTabel({judul: k ? 'KLAIM BIAYA PENGGANTIAN' : 'REKAP BIAYA PENGGANTIAN',
+    info:[[ 'Perusahaan', P().nama ], ['Proyek', P().proyek], k ? ['No. klaim', k.no + ' · ' + tgl(k.tgl)] : ['Periode', tgl(VIEW.lapFrom) + ' s.d. ' + tgl(VIEW.lapTo)], ['Kepada (pemilik alat)', pm.join(', ')]],
+    head:['No','Tanggal','Unit','Pemilik alat','Kategori','Uraian','Qty','Satuan','Harga (Rp)','Jumlah (Rp)','Status','No. klaim','Toko','Dibeli oleh'],
+    widths:[5,11,10,24,20,38,7,8,13,15,14,16,18,16],
+    rows: D.map((r,i) => [i+1, {d:r.tanggal}, r.unit ? unitKode(r.unit) : '', r.pemilik||'', r.kategori||'', r.uraian||r.keterangan||'', {n:Number(r.qty)||'' , dec:1}, r.satuan||'', {n:Number(r.harga)||''}, {n:Number(r.jumlah)||0}, stG(r), r.noKlaim||'', r.toko||'', r.dibeli||'']),
+    total:{label:'TOTAL', col:9}, terbilang:terbilang(jml(D)), ttd:['Dibuat oleh','Diperiksa oleh','Disetujui oleh (pemilik alat)']});
+  unduhXl(XLSX.book([{name:'Klaim', xml}]), (k ? 'Klaim_' + k.no : 'Biaya_Penggantian_' + VIEW.lapFrom + '_' + VIEW.lapTo) + '.xlsx');
+}
+
+/* ================= EXCEL TABEL SEDERHANA ================= */
+const KOL = i => { let s = ''; i++; while (i){ const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
+const serialTgl = d => Math.round((new Date(d + 'T00:00:00Z').getTime() - Date.UTC(1899, 11, 30)) / 864e5);
+// o: {judul, info:[[label, nilai]], head:[], widths:[], rows:[[sel]], total:{label, col, cols:[]}, terbilang, ttd:[]}
+// sel: teks biasa | angka | {n:angka, dec:1} | {d:'yyyy-mm-dd'}
+function xlTabel(o){
+  const cells = {}, merges = [], nc = o.head.length, last = KOL(nc - 1);
+  const put = (r, c, v) => { (cells[r] = cells[r] || {})[KOL(c)] = v; };
+  put(1, 0, {v:o.judul, s:1}); merges.push(`A1:${last}1`);
+  let r = 3; (o.info || []).forEach(([a,b]) => { put(r, 0, {v:a, s:2}); put(r, 2, {v:': ' + (b||''), s:0}); merges.push(`A${r}:B${r}`); r++; });
+  r++; const hr = r; o.head.forEach((x,i) => put(hr, i, {v:x, s:3}));
+  const r0 = hr + 1;
+  o.rows.forEach((row, ri) => row.forEach((c, i) => {
+    const rr = r0 + ri;
+    if (c && typeof c === 'object' && 'd' in c) put(rr, i, c.d ? {t:'n', v:serialTgl(c.d), s:5} : {v:'', s:4});
+    else if (c && typeof c === 'object' && 'n' in c) put(rr, i, c.n === '' || c.n == null ? {v:'', s:4} : {t:'n', v:c.n, s: c.dec ? 16 : 14});
+    else if (typeof c === 'number') put(rr, i, {t:'n', v:c, s:7});
+    else put(rr, i, {v:c ?? '', s:8});
+  }));
+  let rl = r0 + o.rows.length;
+  if (o.total){
+    for (let i = 0; i < nc; i++) put(rl, i, {v:'', s:4});
+    put(rl, Math.max(0, o.total.col - 1), {v:o.total.label, s:10});
+    (o.total.cols || [o.total.col]).forEach(c => { const L = KOL(c); const s = o.rows.reduce((a,row) => { const x = row[c]; return a + (x && typeof x === 'object' && 'n' in x ? Number(x.n)||0 : typeof x === 'number' ? x : 0); }, 0); put(rl, c, {f:`SUM(${L}${r0}:${L}${rl-1})`, v:s, s:15}); });
+    rl++;
+  }
+  if (o.terbilang){ rl++; put(rl, 0, {v:'Terbilang: ' + o.terbilang, s:2}); merges.push(`A${rl}:${last}${rl}`); rl++; }
+  if (o.ttd){
+    rl += 2; const w = Math.max(1, Math.floor(nc / o.ttd.length));
+    o.ttd.forEach((t,i) => { const a = i * w, b = i === o.ttd.length - 1 ? nc - 1 : a + w - 1; put(rl, a, {v:t, s:17}); put(rl + 5, a, {v:'( ............................ )', s:17}); if (b > a){ merges.push(`${KOL(a)}${rl}:${KOL(b)}${rl}`); merges.push(`${KOL(a)}${rl+5}:${KOL(b)}${rl+5}`); } });
+  }
+  return XLSX.sheet(cells, merges, o.widths.map((w,i) => [KOL(i), w]), {1:24, [hr]:30});
+}
+function unduhXl(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name.replace(/[\\/:*?"<>|]/g, '-');
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  toast('File Excel diunduh');
+}
+
+/* ================= REKAP BBM / FUEL ================= */
+function dataBbm(){
+  const f = VIEW.lapFrom, t = VIEW.lapTo, inR = d => d >= f && d <= t;
+  const U = units().filter(u => !VIEW.lapUnit || u.id === VIEW.lapUnit);
+  const B = rows('BBM').filter(b => inR(b.tanggal) && U.some(u => u.id === b.unit)).sort((a,b) => (a.tanggal + (a.jam||'')).localeCompare(b.tanggal + (b.jam||'')));
+  const G = rows('GERAK').filter(g => inR(g.tanggal) && g.status === 'Operasi'), TS = rows('TS').filter(x => inR(x.tanggal));
+  const per = U.map(u => {
+    const b = B.filter(x => x.unit === u.id), lt = b.reduce((a,x) => a + (Number(x.liter)||0), 0), biaya = b.reduce((a,x) => a + (Number(x.total)||0), 0);
+    const jo = G.filter(g => g.unit === u.id).reduce((a,g) => a + dur(g), 0);
+    const ts = TS.filter(x => x.unit === u.id), hA = ts.map(x => x.hmAwal).filter(x => x !== '' && x != null).map(Number), hB = ts.map(x => x.hmAkhir).filter(x => x !== '' && x != null).map(Number);
+    const hmA = hA.length ? Math.min(...hA) : null, hmB = hB.length ? Math.max(...hB) : null, jhm = hmA != null && hmB != null && hmB > hmA ? hmB - hmA : 0;
+    return {u, n:b.length, lt, biaya, jo, r: jo ? lt / jo : 0, hmA, hmB, jhm, rh: jhm ? lt / jhm : 0, klaim: b.filter(x => x.linkId).reduce((a,x) => a + (Number(x.liter)||0), 0)};
+  }).filter(x => x.n || x.jo || x.jhm);
+  const hari = diffHari(f, t) <= 62 ? Array.from({length: diffHari(f, t) + 1}, (_, i) => addDays(f, i)) : [];
+  return {U: per.map(x => x.u), per, B, hari};
+}
+const diffHari = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);
+function htmlBbm(pv){
+  const D = dataBbm(), T = D.per.reduce((a,x) => ({n:a.n+x.n, lt:a.lt+x.lt, biaya:a.biaya+x.biaya, jo:a.jo+x.jo, jhm:a.jhm+x.jhm}), {n:0,lt:0,biaya:0,jo:0,jhm:0});
+  let h = kop('Rekap pemakaian BBM / fuel', tgl(VIEW.lapFrom) + ' s.d. ' + tgl(VIEW.lapTo) + (VIEW.lapUnit ? ' · ' + esc(unitKode(VIEW.lapUnit)) : ''), pv);
+  h += `<h2 style="font-size:14px;margin:10px 0 2px">A. Ringkasan per unit</h2>` + ptable(['Unit','Pemilik alat','Isi (×)','BBM (L)','Biaya (Rp)','Jam operasi','L/jam operasi','HM awal','HM akhir','Jam HM','L/jam HM','Standar L/jam'],
+    D.per.map(x => [`<b>${esc(x.u.kode)}</b><br><small>${esc(x.u.jenis||'')}</small>`, esc(x.u.vendor||'—'), {n:x.n}, {n:n1(x.lt)}, {n: x.biaya ? rp(x.biaya).slice(3) : '—'}, {n:n1(x.jo)}, {n: x.jo ? n1(x.r) : '—'}, {n: x.hmA != null ? n1(x.hmA) : '—'}, {n: x.hmB != null ? n1(x.hmB) : '—'}, {n: x.jhm ? n1(x.jhm) : '—'}, {n: x.jhm ? n1(x.rh) : '—'}, {n: x.u.stdBbm ? n1(x.u.stdBbm) + ((x.jo && x.r > x.u.stdBbm) ? ' ⚠' : '') : '—'}])
+    .concat(D.per.length ? [['<b>Total</b>','',{n:'<b>' + T.n + '</b>'},{n:'<b>' + n1(T.lt) + '</b>'},{n:'<b>' + (T.biaya ? rp(T.biaya).slice(3) : '—') + '</b>'},{n:'<b>' + n1(T.jo) + '</b>'},{n: T.jo ? n1(T.lt / T.jo) : '—'},'','',{n:'<b>' + n1(T.jhm) + '</b>'},'','']] : []), pv);
+  if (D.hari.length && D.per.length) h += `<h2 style="font-size:14px;margin:10px 0 2px">B. Pemakaian harian (liter)</h2>` + ptable(['Tanggal'].concat(D.per.map(x => esc(x.u.kode)), ['Total']),
+    D.hari.map(d => { const v = D.per.map(x => D.B.filter(b => b.tanggal === d && b.unit === x.u.id).reduce((a,b) => a + (Number(b.liter)||0), 0)); return [tgl(d)].concat(v.map(l => ({n: l ? n1(l) : ''})), [{n: v.some(Boolean) ? '<b>' + n1(v.reduce((a,b) => a+b, 0)) + '</b>' : ''}]); })
+    .concat([['<b>Total</b>'].concat(D.per.map(x => ({n:'<b>' + n1(x.lt) + '</b>'})), [{n:'<b>' + n1(T.lt) + '</b>'}])]), pv);
+  else if (D.per.length) h += `<p style="font-size:12px">Tabel harian hanya ditampilkan untuk periode maksimal 62 hari.</p>`;
+  h += `<h2 style="font-size:14px;margin:10px 0 2px">${D.hari.length ? 'C' : 'B'}. Rincian pengisian</h2>` + ptable(['Tanggal','Jam','Unit','Liter','HM','Sumber','Harga/L','Total (Rp)','Petugas','Klaim'], D.B.map(b => [tgl(b.tanggal), esc(b.jam||''), esc(unitKode(b.unit)), {n:n1(b.liter)}, {n: b.hm ? n1(b.hm) : '—'}, esc(b.sumber||''), {n: b.harga ? rp(b.harga).slice(3) : '—'}, {n: b.total ? rp(b.total).slice(3) : '—'}, esc(b.petugas||''), b.linkId ? 'Ya' : '']), pv);
+  return h + ttd(pv, ['Dibuat oleh<br>Admin Project','Diperiksa oleh<br>Site Manager','Diketahui oleh<br>Project Control']) + foot();
+}
+function unduhBbm(){
+  const D = dataBbm(); if (!D.per.length && !D.B.length) return toast('Belum ada data BBM pada periode ini');
+  const info = [['Perusahaan', P().nama], ['Proyek', P().proyek], ['Periode', tgl(VIEW.lapFrom) + ' s.d. ' + tgl(VIEW.lapTo)]];
+  const sh = [{name:'Ringkasan', xml: xlTabel({judul:'REKAP PEMAKAIAN BBM / FUEL PER UNIT', info,
+    head:['Unit','Jenis','Pemilik alat','Isi (kali)','BBM (L)','Biaya (Rp)','Jam operasi','L/jam operasi','HM awal','HM akhir','Jam HM','L/jam HM','Standar L/jam'], widths:[10,20,24,9,11,15,11,12,10,10,9,10,11],
+    rows: D.per.map(x => [x.u.kode, x.u.jenis||'', x.u.vendor||'', x.n, {n:x.lt, dec:1}, {n:x.biaya||''}, {n:Math.round(x.jo*10)/10, dec:1}, {n: x.jo ? Math.round(x.r*10)/10 : '', dec:1}, {n: x.hmA != null ? x.hmA : '', dec:1}, {n: x.hmB != null ? x.hmB : '', dec:1}, {n: x.jhm ? Math.round(x.jhm*10)/10 : '', dec:1}, {n: x.jhm ? Math.round(x.rh*10)/10 : '', dec:1}, {n:x.u.stdBbm||'', dec:1}]),
+    total:{label:'TOTAL', col:4, cols:[4,5,6,10]}, ttd:['Dibuat oleh','Diperiksa oleh','Diketahui oleh']})}];
+  if (D.hari.length && D.per.length) sh.push({name:'Harian', xml: xlTabel({judul:'PEMAKAIAN BBM HARIAN (LITER)', info,
+    head:['Tanggal'].concat(D.per.map(x => x.u.kode), ['Total']), widths:[12].concat(D.per.map(() => 10), [11]),
+    rows: D.hari.map(d => { const v = D.per.map(x => D.B.filter(b => b.tanggal === d && b.unit === x.u.id).reduce((a,b) => a + (Number(b.liter)||0), 0)); return [{d}].concat(v.map(l => ({n: l || '', dec:1})), [{n: v.reduce((a,b) => a+b, 0) || '', dec:1}]); }),
+    total:{label:'TOTAL', col:1, cols: D.per.map((_, i) => i + 1).concat([D.per.length + 1])}})});
+  sh.push({name:'Rincian', xml: xlTabel({judul:'RINCIAN PENGISIAN BBM', info,
+    head:['Tanggal','Jam','Unit','Liter','HM','Sumber','Harga/L','Total (Rp)','Petugas','Diklaim ke pemilik','Keterangan'], widths:[12,7,10,9,10,16,11,14,18,10,30],
+    rows: D.B.map(b => [{d:b.tanggal}, b.jam||'', unitKode(b.unit), {n:Number(b.liter)||0, dec:1}, {n:b.hm||'', dec:1}, b.sumber||'', {n:b.harga||''}, {n:b.total||''}, b.petugas||'', b.linkId ? 'Ya' : '', b.ket||'']),
+    total:{label:'TOTAL', col:3, cols:[3,7]}})});
+  unduhXl(XLSX.book(sh), `Rekap_BBM_${VIEW.lapFrom}_${VIEW.lapTo}${VIEW.lapUnit ? '_' + unitKode(VIEW.lapUnit) : ''}.xlsx`);
+}
+function pageBbmLap(){
+  return `<div class="filters"><label>Dari<input type="date" value="${VIEW.lapFrom}" onchange="VIEW.lapFrom=this.value;render()"></label><label>Sampai<input type="date" value="${VIEW.lapTo}" onchange="VIEW.lapTo=this.value;render()"></label>
+    <label>Unit<select onchange="VIEW.lapUnit=this.value;render()">${opts(units().map(u => [u.id, u.kode]), VIEW.lapUnit, 'Semua unit')}</select></label>
+    ${btn('Cetak / PDF', 'cetak(htmlBbm(false))', 'pri', 'print')}${btn('Unduh Excel', 'unduhBbm()', '', 'dl')}</div>
+    <div class="panel" style="background:#fff;color:#111;overflow-x:auto"><div style="min-width:900px">${htmlBbm(true)}</div></div>`;
+}
+
+/* ================= PERGANTIAN KRU (operator, rigger, helper, dll) =================
+   Disimpan di tabel KAS (kas proyek tidak dipakai lagi) dengan tipe:'gantikru'. */
+const ALASAN_GK = ['Rotasi / jadwal kerja','Sakit','Izin / cuti','Habis kontrak','Ditarik pemilik alat','Kinerja / disiplin','Lainnya'];
+const gkRows = () => rows('KAS').filter(r => r.tipe === 'gantikru').sort((a,b) => (b.tanggal + b.createdAt).localeCompare(a.tanggal + a.createdAt));
+const gkText = r => `${esc(unitKode(r.unit))} · ${esc(r.jabatan||'')}: ${esc(kruNama(r.lama)||'—')} → <b>${esc(kruNama(r.baru)||'—')}</b> (${esc(r.alasan||'')})`;
+function sectionGantiKru(){
+  const l = lv('kru'), G = gkRows();
+  return `<section class="panel"><div class="ph-head"><h2 class="h2">Pergantian operator, rigger & kru</h2>${l >= 2 && units().length ? btn('Catat pergantian', 'formGantiKru()', 'sm pri', 'plus') : ''}</div>
+    <div class="tbwrap"><table class="tb" style="min-width:820px"><thead><tr><th>Tanggal</th><th>Unit</th><th>Jabatan</th><th>Diganti</th><th>Pengganti</th><th>Alasan</th><th>Keterangan</th><th>Dok.</th><th></th></tr></thead><tbody>
+    ${G.length ? G.map(r => `<tr><td>${tgl(r.tanggal)}</td><td class="mono"><b>${esc(unitKode(r.unit))}</b></td><td>${esc(r.jabatan||'')}</td><td>${esc(kruNama(r.lama)||'—')}</td><td><b>${esc(kruNama(r.baru)||'—')}</b></td><td>${esc(r.alasan||'')}</td><td>${esc(r.ket||'')}</td><td>${thumb(r.dok)}</td><td class="act">${actBtns('KAS', r.id, 'kru', 'formGantiKru')}</td></tr>`).join('') : '<tr><td colspan="9" class="empty">Belum ada pergantian kru.</td></tr>'}</tbody></table></div></section>`;
+}
+function formGantiKru(id){
+  const U = units(); if (!U.length) return toast('Daftarkan unit crane dulu');
+  const p = P(), r = id ? byId('KAS', id) : {tanggal:VIEW.date, unit:VIEW.unit, jabatan:'Operator', kruUtama:'Ya', statusLama:'Tetap aktif'};
+  const K = rows('KRU').sort((a,b) => String(a.nama).localeCompare(b.nama)), lab = k => [k.id, k.nama + ' · ' + (k.jabatan||'') + (k.aktif === false ? ' (nonaktif)' : '')];
+  openForm({title: id ? 'Ubah pergantian kru' : 'Catat pergantian kru', val:r,
+    note:'Catat setiap pergantian operator, rigger, helper atau kru lain pada unit crane. Kru pengganti harus sudah terdaftar di menu Tenaga kerja.',
+    fields:[
+      {k:'tanggal',label:'Tanggal berlaku',type:'date',req:true},{k:'unit',label:'Unit crane',type:'select',req:true,options:U.map(u => [u.id, u.kode + ' · ' + u.jenis])},
+      {k:'jabatan',label:'Jabatan',type:'select',req:true,options:p.jabatan},{k:'alasan',label:'Alasan pergantian',type:'select',req:true,options:ALASAN_GK},
+      {k:'lama',label:'Kru yang diganti',type:'select',req:true,options:K.map(lab)},{k:'baru',label:'Kru pengganti',type:'select',req:true,options:K.filter(k => k.aktif !== false || k.id === r.baru).map(lab)},
+      {k:'kruUtama',label:'Jadikan pengganti kru utama unit ini?',type:'select',req:true,options:['Ya','Tidak']},{k:'statusLama',label:'Status kru yang diganti',type:'select',req:true,options:['Tetap aktif','Nonaktifkan']},
+      {k:'dok',label:'Foto surat / berita acara (opsional)',type:'photo'},{k:'ket',label:'Keterangan',type:'textarea',full:true}
+    ],
+    onSave: v => {
+      if (v.lama === v.baru) return 'Kru pengganti harus berbeda dengan kru yang diganti.';
+      save('KAS', Object.assign(v, {id, tipe:'gantikru'}));
+      if (v.kruUtama === 'Ya') save('KRU', {id:v.baru, unit:v.unit, aktif:true}, true);
+      if (v.statusLama === 'Nonaktifkan') save('KRU', {id:v.lama, aktif:false}, true);
+      scheduleSync(); toast('Pergantian kru tersimpan');
+    },
+    onDelete: id && lv('kru') >= 3 ? () => hapus('KAS', id) : null
+  });
+}
+
+/* ================= PIN: GANTI SENDIRI, TERLIHAT OLEH PROJECT CONTROL, BLOKIR ================= */
+const pinKunci = id => hashPin('kunci|' + id);
+function encPin(pin, id){ const k = pinKunci(id); return 'p1:' + btoa(String(pin).split('').map((c,i) => String.fromCharCode(c.charCodeAt(0) ^ k.charCodeAt(i % k.length))).join('')); }
+function decPin(v, id){ try { if (!v || !String(v).startsWith('p1:')) return ''; const k = pinKunci(id); return atob(String(v).slice(3)).split('').map((c,i) => String.fromCharCode(c.charCodeAt(0) ^ k.charCodeAt(i % k.length))).join(''); } catch (e) { return ''; } }
+function cekPinBaru(pin, pin2, id){
+  if (!/^\d{6}$/.test(pin||'')) return 'PIN harus 6 angka.';
+  if (pin !== pin2) return 'Ulangan PIN tidak sama.';
+  if (/^(\d)\1{5}$/.test(pin) || ['123456','654321','111111','222222','333333','444444','555555','666666'].includes(pin)) return 'PIN terlalu mudah ditebak. Pilih kombinasi lain.';
+  if (rows('USER').some(x => x.id !== id && x.pinHash === hashPin(pin))) return 'PIN ini sudah dipakai pengguna lain. Pilih PIN lain.';
+  return '';
+}
+function formGantiPin(wajib){
+  const u = byId('USER', SES.id); if (!u) return;
+  openForm({title:'Ganti PIN saya', val:{}, saveLabel:'Ganti PIN',
+    note: (wajib ? '<b>Anda masih memakai PIN bawaan.</b> Ganti dengan PIN pribadi 6 angka. ' : '') + 'PIN baru tercatat dan dapat dilihat Project Control untuk pengawasan akun.',
+    fields:[{k:'pinLama',label:'PIN lama',type:'password',req:true,max:6,ph:'••••••'},{k:'pin',label:'PIN baru (6 angka)',type:'password',req:true,max:6,ph:'••••••'},{k:'pin2',label:'Ulangi PIN baru',type:'password',req:true,max:6,ph:'••••••'}],
+    onSave: v => {
+      if (hashPin(String(v.pinLama)) !== u.pinHash) return 'PIN lama salah.';
+      if (String(v.pin) === String(v.pinLama)) return 'PIN baru harus berbeda dengan PIN lama.';
+      const e = cekPinBaru(String(v.pin), String(v.pin2), u.id); if (e) return e;
+      save('USER', {id:u.id, pinHash:hashPin(String(v.pin)), pinLihat:encPin(String(v.pin), u.id), pinDefault:false, pinUbah:nowISO(), pinOleh:SES.nama});
+      toast('PIN berhasil diganti. Gunakan PIN baru saat masuk berikutnya.');
+    }
+  });
+}
+function lihatPin(id, el){
+  const s = document.querySelector(`[data-pin="${id}"]`); if (!s) return;
+  if (s.dataset.on){ s.textContent = '••••••'; delete s.dataset.on; el.textContent = 'Lihat'; }
+  else { s.textContent = decPin((byId('USER', id) || {}).pinLihat, id) || '?'; s.dataset.on = 1; el.textContent = 'Sembunyikan'; }
+}
+function blokirUser(id, blok){
+  const u = byId('USER', id); if (!u || id === SES.id) return;
+  if (blok && u.peran === 'pc' && rows('USER').filter(x => x.peran === 'pc' && x.aktif !== false).length < 2) return toast('Harus tetap ada minimal satu Project Control aktif');
+  if (!confirm(blok ? `Blokir ${u.nama}? Pengguna ini langsung dikeluarkan dari aplikasi (setelah perangkatnya tersinkron) dan tidak bisa masuk sampai blokir dibuka.` : `Buka blokir ${u.nama}? Pengguna bisa masuk lagi dengan PIN-nya.`)) return;
+  save('USER', {id, aktif:!blok, blokOleh: blok ? SES.nama : '', blokPada: blok ? nowISO() : ''});
+  toast(blok ? u.nama + ' diblokir' : 'Blokir ' + u.nama + ' dibuka'); render();
+}
+const waktuWita = s => { if (!s) return ''; const x = new Date(new Date(s).getTime() + WITA).toISOString(); return tgl(x.slice(0,10)) + ' ' + x.slice(11,16); };
+
 /* ================= PENGATURAN ================= */
 PAGES.pengaturan = () => {
   const tab = VIEW.setTab, p = P();
@@ -2021,14 +2280,18 @@ PAGES.pengaturan = () => {
       ${p.mitra === 'Tidak' ? '' : `<div style="margin-top:8px">${mitraStrip()}</div>`}
       <div style="margin-top:10px">${btn('Ubah profil', 'formProfil()', 'pri', 'edit')}</div></div></section>`;
   } else if (tab === 'pilihan'){
-    const L = [['areas','Area kerja'],['jenis','Jenis crane'],['aktivitas','Aktivitas pergerakan'],['jabatan','Jabatan tenaga kerja'],['jenisTools','Jenis tools & rigging'],['pos','Pos biaya'],['sumberBbm','Sumber BBM']];
+    const L = [['areas','Area kerja'],['jenis','Jenis crane'],['aktivitas','Aktivitas pergerakan'],['jabatan','Jabatan tenaga kerja'],['jenisTools','Jenis tools & rigging'],['katGanti','Kategori biaya penggantian'],['sumberBbm','Sumber BBM']];
     h += `<section class="panel"><p class="mut" style="margin:0 0 14px">Satu baris = satu pilihan. Mengubah nama pilihan tidak mengubah data yang sudah tersimpan.</p><div class="fgrid">${L.map(([k,l]) => `<label class="f">${l}<textarea data-list="${k}" rows="7">${esc((p[k]||[]).join('\n'))}</textarea></label>`).join('')}</div>
       <div class="mfoot">${btn('Kembalikan ke bawaan', 'resetPilihan()')}<span style="flex:1"></span>${btn('Simpan daftar pilihan', 'simpanPilihan()', 'pri')}</div></section>`;
   } else if (tab === 'pengguna'){
     const U = rows('USER').sort((a,b) => Object.keys(ROLES).indexOf(a.peran) - Object.keys(ROLES).indexOf(b.peran) || a.nama.localeCompare(b.nama));
-    h += `<div class="alert info">${ic('info')}<span>PIN bawaan: Project Control 111111, Admin 222222, Site Manager 333333, Finance 444444, Direktur 555555, Safety Officer 666666. Segera ganti sebelum aplikasi dipakai. Setiap pengguna harus punya PIN yang berbeda.</span></div>`;
-    h += `<section class="panel"><div class="ph-head"><h2 class="h2">Pengguna</h2>${btn('Tambah pengguna', 'formUser()', 'pri', 'plus')}</div><div class="tbwrap"><table class="tb" style="min-width:600px"><thead><tr><th>Nama</th><th>Jabatan</th><th>Peran aplikasi</th><th>PIN</th><th>Status</th><th></th></tr></thead><tbody>
-      ${U.map(u => `<tr><td><b>${esc(u.nama)}</b>${u.id === SES.id ? ' <span class="tag">Anda</span>' : ''}</td><td>${esc(u.jabatan||'')}</td><td>${esc(ROLES[u.peran]||u.peran)}</td><td>${u.pinDefault ? '<span class="tag warn">PIN bawaan</span>' : '<span class="tag ok">Sudah diganti</span>'}</td><td>${u.aktif === false ? '<span class="tag">Nonaktif</span>' : '<span class="tag ok">Aktif</span>'}</td><td class="act"><button class="btn sm" onclick="formUser('${u.id}')">${ic('edit',16)}Ubah</button></td></tr>`).join('')}
+    h += `<div class="alert info">${ic('info')}<span>Pengguna bisa mengganti PIN sendiri (tombol gembok di samping nama). Setiap PIN baru langsung tercatat di sini dan bisa Anda lihat dengan tombol <b>Lihat</b>. Pengguna bermasalah bisa langsung <b>diblokir</b>: aplikasinya keluar otomatis setelah tersinkron dan PIN-nya tidak bisa dipakai lagi. Pengguna dengan PIN bawaan diminta mengganti PIN setiap kali masuk.</span></div>`;
+    h += `<section class="panel"><div class="ph-head"><h2 class="h2">Pengguna</h2>${btn('Tambah pengguna', 'formUser()', 'pri', 'plus')}</div><div class="tbwrap"><table class="tb" style="min-width:900px"><thead><tr><th>Nama</th><th>Jabatan</th><th>Peran aplikasi</th><th>PIN</th><th>Terakhir ganti PIN</th><th>Status</th><th></th></tr></thead><tbody>
+      ${U.map(u => `<tr><td><b>${esc(u.nama)}</b>${u.id === SES.id ? ' <span class="tag">Anda</span>' : ''}</td><td>${esc(u.jabatan||'')}</td><td>${esc(ROLES[u.peran]||u.peran)}</td>
+        <td>${u.pinDefault ? '<span class="tag warn">PIN bawaan</span>' : u.pinLihat ? `<span class="mono" data-pin="${u.id}" style="letter-spacing:2px">••••••</span> <button class="btn sm" onclick="lihatPin('${u.id}',this)">Lihat</button>` : '<span class="mut" style="font-size:12px">Belum tercatat — atur ulang lewat Ubah</span>'}</td>
+        <td>${u.pinUbah ? `${waktuWita(u.pinUbah)}<div class="mut" style="font-size:12px">${u.pinOleh === u.nama ? 'diganti sendiri' : 'diatur ' + esc(u.pinOleh||'')}</div>` : '—'}</td>
+        <td>${u.aktif === false ? `<span class="tag" style="background:var(--bd);color:#14181D;border-color:var(--bd)">Diblokir</span>${u.blokPada ? `<div class="mut" style="font-size:12px">${waktuWita(u.blokPada)}</div>` : ''}` : '<span class="tag ok">Aktif</span>'}</td>
+        <td class="act"><button class="btn sm" onclick="formUser('${u.id}')">${ic('edit',16)}Ubah</button>${u.id === SES.id ? '' : u.aktif === false ? ` <button class="btn sm" onclick="blokirUser('${u.id}',false)">Buka blokir</button>` : ` <button class="btn sm dgr" onclick="blokirUser('${u.id}',true)">Blokir</button>`}</td></tr>`).join('')}
     </tbody></table></div></section>`;
   } else if (tab === 'akses'){
     const m = getSet('akses', {matrix:{}}).matrix || {};
@@ -2046,7 +2309,7 @@ PAGES.pengaturan = () => {
       <div class="mfoot">${btn('Simpan & tes koneksi', 'simpanSync()', 'pri')}${btn('Sinkron sekarang', 'sync(true)', '', 'sync')}${btn('Kirim ulang semua data', 'kirimUlang()')}</div></section>
     <section class="panel"><div class="ph-head"><h2 class="h2">Cadangan data</h2></div><p class="mut" style="margin:0 0 12px">Cadangan berisi seluruh data di perangkat ini (termasuk foto). Simpan berkala di laptop / Google Drive.</p>
       <div class="mfoot" style="margin-top:0">${btn('Unduh cadangan (.json)', 'unduhCadangan()', '', 'dl')}<label class="btn">Pulihkan dari cadangan<input type="file" accept=".json,application/json" class="sr" onchange="pulihkan(this)"></label></div></section>
-    <section class="panel"><div class="ph-head"><h2 class="h2">Data contoh</h2></div><p class="mut" style="margin:0 0 12px">Untuk mencoba aplikasi: 4 unit crane, 12 kru, pergerakan hari ini & kemarin, BBM, petty cash dan kas proyek. Semua ditandai sebagai contoh dan bisa dihapus sekaligus.</p>
+    <section class="panel"><div class="ph-head"><h2 class="h2">Data contoh</h2></div><p class="mut" style="margin:0 0 12px">Untuk mencoba aplikasi: 4 unit crane, kru, pergerakan hari ini & kemarin, BBM, biaya penggantian dan pergantian kru. Semua ditandai sebagai contoh dan bisa dihapus sekaligus.</p>
       <div class="mfoot" style="margin-top:0">${contoh ? btn('Hapus semua data contoh', 'hapusContoh()', 'dgr', 'del') : btn('Muat data contoh', 'muatContoh()')}</div></section>
     <section class="panel"><div class="ph-head"><h2 class="h2">Perangkat ini</h2></div><p class="mut" style="margin:0 0 12px">Menghapus data lokal hanya mengosongkan perangkat ini (data di Google Sheets tetap ada). Pastikan semua data sudah tersinkron.</p>
       ${btn('Kosongkan data di perangkat ini', 'resetLokal()', 'dgr')}</section>`;
@@ -2070,29 +2333,28 @@ function simpanPilihan(){
   document.querySelectorAll('[data-list]').forEach(t => { const arr = t.value.split('\n').map(s => s.trim()).filter(Boolean); d[t.dataset.list] = arr.length ? [...new Set(arr)] : DEF_PROFIL[t.dataset.list]; });
   putSet('profil', d); toast('Daftar pilihan tersimpan'); render();
 }
-function resetPilihan(){ if (!confirm('Kembalikan semua daftar pilihan ke bawaan?')) return; const d = Object.assign({}, getSet('profil', {})); ['areas','jenis','aktivitas','jabatan','jenisTools','pos','sumberBbm'].forEach(k => d[k] = DEF_PROFIL[k]); putSet('profil', d); render(); }
+function resetPilihan(){ if (!confirm('Kembalikan semua daftar pilihan ke bawaan?')) return; const d = Object.assign({}, getSet('profil', {})); ['areas','jenis','aktivitas','jabatan','jenisTools','katGanti','sumberBbm'].forEach(k => d[k] = DEF_PROFIL[k]); putSet('profil', d); render(); }
 function formUser(id){
   const u = id ? byId('USER', id) : {peran:'admin', aktif:true};
   const self = id === SES.id;
-  openForm({title: id ? 'Ubah pengguna' : 'Tambah pengguna', val:Object.assign({}, u, {aktif: u.aktif === false ? 'Nonaktif' : 'Aktif'}),
+  openForm({title: id ? 'Ubah pengguna' : 'Tambah pengguna', val:Object.assign({}, u, {aktif: u.aktif === false ? 'Diblokir' : 'Aktif'}),
     note: id ? 'Kosongkan PIN baru kalau PIN tidak diganti.' : '',
     fields:[{k:'nama',label:'Nama',req:true},{k:'jabatan',label:'Jabatan',ph:'mis. Admin Project'},
-      {k:'peran',label:'Peran aplikasi (menentukan hak akses)',type:'select',req:true,options:Object.entries(ROLES)},{k:'aktif',label:'Status',type:'select',req:true,options:['Aktif','Nonaktif']},
+      {k:'peran',label:'Peran aplikasi (menentukan hak akses)',type:'select',req:true,options:Object.entries(ROLES)},{k:'aktif',label:'Status',type:'select',req:true,options:['Aktif','Diblokir']},
       {k:'pin',label: id ? 'PIN baru (6 angka)' : 'PIN (6 angka)',req:!id,type:'password',ph:'••••••',max:6},{k:'pin2',label:'Ulangi PIN',type:'password',ph:'••••••',max:6}],
     onSave: v => {
       if (self && v.peran !== 'pc') return 'Anda tidak bisa menurunkan peran akun sendiri.';
-      if (self && v.aktif === 'Nonaktif') return 'Anda tidak bisa menonaktifkan akun sendiri.';
+      if (self && v.aktif === 'Diblokir') return 'Anda tidak bisa memblokir akun sendiri.';
+      if (u.peran === 'pc' && v.aktif === 'Diblokir' && rows('USER').filter(x => x.peran === 'pc' && x.aktif !== false && x.id !== id).length < 1) return 'Harus tetap ada minimal satu Project Control aktif.';
       if (u.peran === 'pc' && v.peran !== 'pc' && rows('USER').filter(x => x.peran === 'pc' && x.aktif !== false).length < 2) return 'Harus tetap ada minimal satu Project Control aktif.';
-      const rec = {id, nama:v.nama, jabatan:v.jabatan, peran:v.peran, aktif: v.aktif !== 'Nonaktif'};
+      const rec = {id, nama:v.nama, jabatan:v.jabatan, peran:v.peran, aktif: v.aktif !== 'Diblokir'};
+      if (u.aktif !== false && !rec.aktif){ rec.blokOleh = SES.nama; rec.blokPada = nowISO(); }
       if (v.pin){
-        if (!/^\d{6}$/.test(v.pin)) return 'PIN harus 6 angka.';
-        if (v.pin !== v.pin2) return 'Ulangan PIN tidak sama.';
-        if (/^(\d)\1{5}$/.test(v.pin) || ['123456','654321'].includes(v.pin)) return 'PIN terlalu mudah ditebak. Pilih kombinasi lain.';
-        const hh = hashPin(v.pin);
-        if (rows('USER').some(x => x.id !== id && x.pinHash === hh)) return 'PIN ini sudah dipakai pengguna lain.';
-        rec.pinHash = hh; rec.pinDefault = false;
+        const e = cekPinBaru(String(v.pin), String(v.pin2), id); if (e) return e;
+        rec.pinHash = hashPin(String(v.pin)); rec.pinDefault = false; rec.pinUbah = nowISO(); rec.pinOleh = SES.nama;
       }
       const r = save('USER', rec);
+      if (v.pin) save('USER', {id:r.id, pinLihat:encPin(String(v.pin), r.id)}, true);
       if (self){ SES.nama = r.nama; localStorage.setItem(SES_KEY, JSON.stringify(SES)); }
       toast('Pengguna tersimpan');
     }
@@ -2165,13 +2427,19 @@ function muatContoh(){
     save('TS', m({tanggal:d, unit:u.id, shift:'Siang', operator:K['o'+x], rigger:K['r'+x], helper1:K['h'+x], hmAwal:hm0, hmAkhir: d === d1 ? hm0 + jamStatus(pola[i].map(p => ({mulai:p[0], selesai:p[1], status:p[2]})),'Operasi') : ''}), true);
     save('BBM', m({tanggal:d, jam:'06:45', unit:u.id, liter:[52,38,16,4][i], sumber:'Tangki proyek', petugas:'Admin Project'}), true);
   }));
-  const kTop = save('KAS', m({tanggal:addDays(d0,-6), jenis:'Masuk', pos:'Dana operasional kantor', keterangan:'Dana operasional pekerjaan crane', jumlah:150000000, pihak:'Kantor pusat', metode:'Transfer'}), true);
-  [['Sewa crane','Sewa 4 unit crane minggu ke-1',48000000,'Vendor crane'],['Upah kru','Upah operator, rigger, helper',21600000,'Kru crane'],['BBM','Pembelian solar tangki proyek',9450000,'Vendor solar'],['Mob / demob','Mobilisasi unit CR-03 & CR-04',6000000,'Vendor crane'],['Lain-lain','Alat komunikasi & rambu kerja',2800000,'Toko']]
-    .forEach(([pos,k,j,pi],i) => save('KAS', m({tanggal:addDays(d0,-5+i), jenis:'Keluar', pos, keterangan:k, jumlah:j, pihak:pi, metode:'Transfer'}), true));
-  const top = save('KAS', m({tanggal:addDays(d0,-4), jenis:'Keluar', pos:'Top up petty cash', keterangan:'Top up petty cash lokasi', jumlah:5000000, pihak:'Admin Project', metode:'Tunai'}), true);
-  const pc = save('PETTY', m({tanggal:addDays(d0,-4), jenis:'Masuk', pos:'Top up dari kas proyek', keterangan:'Top up petty cash lokasi', jumlah:5000000, linkId:top.id}), true); save('KAS', {id:top.id, linkId:pc.id}, true);
-  [[d1,'Alat bantu angkat','Sling & shackle 3/4"',450000,''],[d1,'Konsumsi','Makan kru lembur',220000,''],[d0,'Perbaikan & suku cadang','Filter solar',72000,U[3].id],[d0,'BBM','Solar 27 L (SPBU)',408000,U[0].id]]
-    .forEach(([d,pos,k,j,u]) => save('PETTY', m({tanggal:d, jenis:'Keluar', pos, keterangan:k, jumlah:j, unit:u}), true));
+  const pm = ['PT Pemilik Crane Contoh','PT Pemilik Crane Contoh','CV Rental Crane Contoh','CV Rental Crane Contoh'];
+  U.forEach((u, i) => save('UNIT', {id:u.id, vendor:pm[i]}, true));
+  const g = (o) => save('PETTY', m(Object.assign({tipe:'ganti', jenis:'Keluar', status:'Belum diklaim', dibeli:'Admin Project', keterangan:o.uraian}, o)), true);
+  g({tanggal:addDays(d0,-12), unit:U[1].id, pemilik:pm[1], kategori:'Biaya operator', uraian:'Uang makan & penginapan operator pengganti', qty:3, satuan:'hari', harga:250000, jumlah:750000, status:'Sudah dibayar', noKlaim:'KLM-CONTOH-01', tglKlaim:addDays(d0,-9), tglBayar:addDays(d0,-3)});
+  g({tanggal:addDays(d0,-8), unit:U[2].id, pemilik:pm[2], kategori:'Biaya rigger', uraian:'Lembur rigger bongkar muat malam', qty:4, satuan:'jam', harga:35000, jumlah:140000, status:'Sudah diklaim', noKlaim:'KLM-CONTOH-02', tglKlaim:addDays(d0,-2)});
+  g({tanggal:d1, unit:U[0].id, pemilik:pm[0], kategori:'Tools & rigging', uraian:'Shackle 3/4"', qty:2, satuan:'pcs', harga:225000, jumlah:450000, toko:'Toko teknik Bontang'});
+  g({tanggal:d0, unit:U[3].id, pemilik:pm[3], kategori:'Suku cadang / sparepart', uraian:'Filter solar', qty:1, satuan:'pcs', harga:72000, jumlah:72000});
+  g({tanggal:d0, unit:U[3].id, pemilik:pm[3], kategori:'Oli & pelumas', uraian:'Oli hidrolik 20 L', qty:1, satuan:'pail', harga:1350000, jumlah:1350000});
+  const bb = save('BBM', m({tanggal:d0, jam:'10:15', unit:U[0].id, liter:27, sumber:'SPBU', harga:15000, total:405000, petugas:'Admin Project'}), true);
+  const gb = g({tanggal:d0, unit:U[0].id, pemilik:pm[0], kategori:'BBM / solar', uraian:'Solar 27 L · CR-01 · SPBU', qty:27, satuan:'liter', harga:15000, jumlah:405000, linkId:bb.id});
+  save('BBM', {id:bb.id, linkId:gb.id}, true);
+  K.oE = save('KRU', m({nama:'Operator E', jabatan:'Operator', unit:U[2].id, sertifikat:'SIO-OP-105', berlaku:addDays(d0, 360), aktif:true}), true).id;
+  save('KAS', m({tipe:'gantikru', tanggal:d1, unit:U[2].id, jabatan:'Operator', lama:K.oC, baru:K.oE, alasan:'Sakit', kruUtama:'Ya', statusLama:'Tetap aktif', ket:'Operator C istirahat 3 hari, diganti Operator E dari pemilik alat'}), true);
   contohLanjutan(d0, d1, U, K, m);
   scheduleSync(); toast('Data contoh dimuat'); PAGE = 'beranda'; render();
 }
