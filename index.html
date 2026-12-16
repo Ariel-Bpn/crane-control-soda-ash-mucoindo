@@ -380,7 +380,7 @@ body.noscroll{overflow:hidden}
 const CONFIG = {
   SYNC_URL: '',
   TOKEN: '',
-  VERSION: '1.3.0'
+  VERSION: '1.4.0'
 };
 
 const STORE_KEY = 'crane_control_v1';
@@ -393,7 +393,7 @@ const OLD = '2000-01-01T00:00:00.000Z';
 
 const ROLES = {pc:'Project Control',admin:'Admin Project',sm:'Site Manager',hse:'Safety Officer',finance:'Finance',direktur:'Direktur'};
 const MENUS = [
-  ['beranda','Beranda'],['unit','Unit crane'],['kru','Tenaga kerja'],['absensi','Absensi, lembur & catering'],['gerak','Jam pergerakan'],
+  ['panduan','Panduan / Cara input'],['beranda','Beranda'],['unit','Unit crane'],['kru','Tenaga kerja'],['absensi','Absensi, lembur & catering'],['gerak','Jam pergerakan'],
   ['bbm','BBM / fuel'],['tools','Tools & rigging'],['hse','HSE'],['petty','Biaya penggantian'],['laporan','Laporan & cetak'],['pengaturan','Pengaturan']
 ];
 const LEVELS = ['Tidak ada','Lihat saja','Input & ubah','Penuh (+hapus)'];
@@ -457,6 +457,7 @@ function toast(msg, ms=2600){ const t = $('#toast'); t.textContent = msg; t.clas
 function zoom(src){ const z = $('#zoom'); z.querySelector('img').src = src; z.classList.remove('hidden'); }
 
 const IC = {
+  panduan:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><path d="M9 7h6M9 11h6"/>',
   beranda:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>',
   unit:'<path d="M4 21h8"/><path d="M7 21V9"/><path d="M7 9l13-5"/><path d="M18 5v6"/><path d="M18 11a2 2 0 1 1-2 2"/>',
   gerak:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
@@ -549,6 +550,7 @@ const pending = () => TABLES.reduce((a,t) => a + DB[t].filter(r => r._dirty).len
 /* ---------------- akses ---------------- */
 function lv(menu){
   if (!SES) return 0;
+  if (menu === 'panduan') return 1;
   if (SES.peran === 'pc') return 3;
   if (menu === 'pengaturan') return 0;
   const m = (getSet('akses', {matrix:{}}).matrix || {})[SES.peran] || {};
@@ -690,7 +692,7 @@ function head(title, sub, tools){
   return `<header class="topbar"><div class="t">
     <button id="menuBtn" class="btn sm" style="align-self:flex-start;margin-bottom:6px" onclick="drawer(true)" aria-label="Buka menu">${ic('menu')} Menu</button>
     ${sub ? `<span class="mut" style="font-size:14px">${sub}</span>` : ''}<h1 class="h1">${esc(title)}</h1></div>
-    <div class="tools">${contohBadge()}<span class="tag" data-sync style="gap:6px;padding:6px 10px;cursor:pointer" onclick="sync(true)" role="button" tabindex="0"></span>${tools||''}</div></header>`;
+    <div class="tools">${typeof CARA !== 'undefined' && CARA[PAGE] ? btn('Cara input', `caraInput('${PAGE}')`, 'sm', 'info') : ''}${contohBadge()}<span class="tag" data-sync style="gap:6px;padding:6px 10px;cursor:pointer" onclick="sync(true)" role="button" tabindex="0"></span>${tools||''}</div></header>`;
 }
 const contohBadge = () => TABLES.some(t => DB[t].some(r => r.contoh && !r.deleted)) ? '<span class="tag mono" style="border-style:dashed">DATA CONTOH</span>' : '';
 const btn = (label, onclick, cls='', icon='') => `<button type="button" class="btn ${cls}" onclick="${onclick}">${icon ? ic(icon, 18) : ''}${label}</button>`;
@@ -868,6 +870,7 @@ PAGES.beranda = () => {
     if (gp.length) al.push(['info', `PIN diganti oleh pengguna: ${gp.map(u => `<b>${esc(u.nama)}</b> (${waktuWita(u.pinUbah)})`).join(', ')}. PIN baru bisa dilihat di Pengaturan › Pengguna & PIN.`]);
     if (!syncUrl()) al.push(['info', 'Aplikasi belum tersambung ke Google Sheets — data baru tersimpan di perangkat ini. Isi alamat sinkron di Pengaturan › Sinkron & cadangan.']);
   }
+  if (!localStorage.getItem('cc_tip_panduan')) al.push(['info', `Bingung cara mengisi? Buka menu <a href="#panduan" onclick="go('panduan');return false"><b>Panduan / Cara input</b></a>, atau tekan tombol <b>Cara input</b> di samping judul setiap halaman. <a href="#" onclick="localStorage.setItem('cc_tip_panduan','1');render();return false" style="margin-left:6px">Tutup pesan ini</a>`]);
   al.push(...berandaAlerts(d));
   const kc = rows('KRU').filter(k => k.aktif !== false).map(k => [k, certInfo(k)]).filter(x => x[1].bad || x[1].soon);
   if (kc.length && lv('kru') >= 1) al.push(['warn', 'Sertifikat/SIO perlu diperhatikan: ' + kc.map(([k,c]) => `<b>${esc(k.nama)}</b> (${esc(k.jabatan)}) — ${c.txt}`).join('; ')]);
@@ -2265,6 +2268,130 @@ function blokirUser(id, blok){
 }
 const waktuWita = s => { if (!s) return ''; const x = new Date(new Date(s).getTime() + WITA).toISOString(); return tgl(x.slice(0,10)) + ' ' + x.slice(11,16); };
 
+/* ================= PANDUAN / CARA INPUT =================
+   CARA[menu] = [judul, langkah[], catatan penting[], siapa yang mengisi].
+   Tombol "Cara input" otomatis tampil di judul setiap halaman; semua panduan ada di menu Panduan. */
+const CARA = {
+  umum: ['Mulai di sini — dasar pemakaian aplikasi', [
+    'Masuk dengan <b>PIN 6 angka</b> Anda. Bila masih memakai PIN bawaan, aplikasi meminta Anda membuat PIN pribadi — jangan beri tahu orang lain.',
+    'Ganti PIN kapan saja lewat tombol <b>gembok</b> di samping nama Anda (kiri bawah menu). Tombol di sebelahnya untuk <b>Keluar</b>.',
+    'Buka menu dengan tombol <b>Menu</b> (di HP) atau daftar menu di kiri (di laptop). Menu yang tampil sesuai hak akses Anda.',
+    'Tombol kuning (mis. <b>Catat pergerakan</b>, <b>Catat isi BBM</b>, <b>Catat biaya</b>) untuk menambah data. Lengkapi kolom bertanda <b>*</b> lalu tekan <b>Simpan</b>.',
+    'Salah input? Tekan ikon <b>pensil</b> pada baris data untuk mengubah. Ikon tempat sampah (hanya untuk yang berhak) untuk menghapus.',
+    'Lihat tanda sinkron di pojok atas: <b>Tersinkron</b> = data sudah di Google Sheets · <b>… belum terkirim</b> = masih di HP, tunggu sinyal · <b>Gagal sinkron</b> = periksa internet lalu tekan tanda itu.',
+    'Tidak ada sinyal? Tetap isi seperti biasa — data aman di HP dan terkirim otomatis saat online. <b>Jangan hapus data browser</b> sebelum semua terkirim.'
+  ], [
+    'Setiap halaman punya tombol <b>Cara input</b> di samping judul — tekan bila lupa langkahnya.',
+    'Foto nota / dokumen diambil langsung dari kamera HP; pastikan tulisan terbaca jelas.'
+  ], 'Semua pengguna'],
+  beranda: ['Cara membaca Beranda', [
+    'Beranda hanya untuk melihat ringkasan hari ini: status tiap unit crane, jam operasi, BBM, kru bertugas, absensi, HSE dan biaya penggantian.',
+    'Ganti tanggal dengan kotak <b>Tanggal</b> atau tombol ◀ ▶ untuk melihat hari lain.',
+    'Kotak kuning di atas = <b>peringatan</b> (P2H tidak layak, SIO hampir habis, tools lewat tenggat, PIN bawaan, dll.). Tindak lanjuti sesuai isinya.',
+    'Bagian <b>Catatan terbaru</b> menunjukkan siapa menginput apa dan kapan.'
+  ], [], 'Semua pengguna'],
+  unit: ['Cara input Unit crane', [
+    'Tekan <b>Tambah unit</b>.',
+    'Isi <b>kode unit</b> (mis. CR-01), jenis crane, kapasitas (ton), merk, no. seri / polisi, area kerja dan status di lokasi.',
+    'Isi <b>Pemilik alat / vendor sewa</b> — wajib, karena biaya penggantian diklaim ke pemilik ini.',
+    'Isi <b>standar BBM (liter/jam)</b> agar aplikasi bisa menandai pemakaian BBM yang berlebih.',
+    'Untuk rekap timesheet owner, isi juga <b>Client, Contract number / PO, area, minimum charge</b> dan nama pemeriksa / penyetuju dari client.',
+    'Tambahkan foto unit → <b>Simpan</b>.'
+  ], ['Unit yang sudah keluar lokasi jangan dihapus — ubah status menjadi <b>Off site</b>.'], 'Admin Project / Project Control'],
+  kru: ['Cara input Tenaga kerja & pergantian kru', [
+    'Tekan <b>Tambah tenaga kerja</b>: isi nama, jabatan (operator, rigger, helper, signalman, dll.), unit utama, no. HP.',
+    'Isi <b>no. sertifikat / SIO</b> dan tanggal berlakunya — aplikasi memberi peringatan 30 hari sebelum habis.',
+    'Upah harian & lembur per jam hanya diisi / dilihat Project Control & Finance.',
+    '<b>Pergantian operator / rigger / kru</b>: tekan <b>Catat pergantian</b> → pilih tanggal, unit, jabatan, kru yang diganti, kru pengganti dan alasannya → foto surat / berita acara bila ada → Simpan.',
+    'Pada pergantian pilih apakah pengganti menjadi <b>kru utama unit</b>, dan apakah kru lama <b>dinonaktifkan</b>.'
+  ], ['Kru pengganti harus didaftarkan dulu dengan Tambah tenaga kerja.', 'Kru yang berhenti: ubah status menjadi Nonaktif (riwayat absensi tetap tersimpan).'], 'Admin Project / Site Manager'],
+  absensi: ['Cara input Absensi, lembur & catering', [
+    'Buka tab <b>Absensi harian & catering</b> dan pilih tanggal.',
+    'Pilih <b>Kode</b> tiap orang: <b>H</b> hadir · <b>H½</b> setengah hari · <b>I</b> izin · <b>S</b> sakit · <b>A</b> alpa · <b>OFF</b> libur. Tombol <b>Isi “H” untuk yang kosong</b> mempercepat pengisian.',
+    'Jam masuk & pulang terisi otomatis sesuai jam kerja. Bila lembur, ubah <b>jam pulang</b> — jam lembur dihitung otomatis (boleh dikoreksi).',
+    'Isi keterangan bila perlu (mis. sakit dengan surat dokter), lalu tekan <b>Simpan absensi</b>. Baris yang diubah berwarna hijau sampai disimpan.',
+    '<b>Catering</b>: porsi siang = yang hadir, porsi malam = yang lembur ≥ batas jam. Tekan <b>Atur catering</b> untuk vendor, harga per porsi dan <b>tambahan porsi</b> (tamu, pengawas) beserta alasannya.',
+    'Tambahan porsi menunggu persetujuan Finance. Bila catering dibayar dulu oleh perusahaan, tekan <b>Catat sebagai biaya penggantian</b>.',
+    'Tab <b>Rekap bulanan & lembur</b> untuk rekap per orang.'
+  ], ['Jangan pindah tanggal sebelum menekan Simpan absensi — aplikasi akan bertanya bila ada isian yang belum disimpan.'], 'Admin Project / Site Manager'],
+  gerak: ['Cara input Jam pergerakan & Timesheet', [
+    '<b>Catat pergerakan</b> setiap perubahan status crane: pilih unit, jam mulai & selesai, <b>status</b> (Operasi / Standby / Istirahat / Breakdown), aktivitas, area, jumlah angkatan dan beban terberat.',
+    'Breakdown: tulis penyebabnya di Keterangan (mis. selang hidrolik bocor).',
+    '<b>Timesheet kru & HM</b> sekali per unit per shift: pilih tanggal, unit, shift, operator, rigger, helper, signalman, lalu isi <b>HM awal & HM akhir</b>.',
+    'Di timesheet isi juga <b>jam kerja Pagi / Siang / Malam</b> (dari–sampai), <b>Penalty</b> (jam, bisa minus) dan <b>Remarks</b> — ini yang masuk ke Excel rekap owner.',
+    'Cek grafik garis waktu: tidak boleh ada jam yang bertumpuk atau kosong.'
+  ], ['HM akhir hari ini = HM awal hari berikutnya; aplikasi mengisi HM awal otomatis dari timesheet sebelumnya.', 'Satu kru tidak boleh tercatat di dua unit pada shift yang sama.'], 'Admin Project / operator / Site Manager'],
+  bbm: ['Cara input BBM / fuel', [
+    'Tekan <b>Catat isi BBM</b> setiap kali crane diisi solar.',
+    'Isi tanggal, jam, unit, <b>jumlah liter</b>, <b>HM saat isi</b> dan sumber BBM (tangki proyek / SPBU / vendor).',
+    'Isi harga per liter — total terisi otomatis.',
+    'Bila solar <b>dibeli perusahaan dan ditagihkan ke pemilik alat</b>, pilih <b>Ya</b> pada “diklaim ke pemilik alat?” — otomatis masuk menu Biaya penggantian.',
+    'Foto nota / flow meter → Simpan.',
+    'Tekan <b>Rekap & Excel</b> untuk rekap BBM bulanan (per unit, harian dan rincian) yang bisa dicetak atau diunduh Excel.'
+  ], ['Rasio liter/jam dibandingkan dengan standar BBM unit; unit di atas standar diberi tanda merah — periksa kebocoran atau kebiasaan operator.'], 'Admin Project / petugas BBM'],
+  tools: ['Cara input Tools & rigging', [
+    'Tab <b>Daftar tools & rigging</b> → <b>Tambah tools</b>: kode / no. tag, nama, jenis, ukuran, SWL, jumlah, no. sertifikat, tanggal inspeksi terakhir & berikutnya, kondisi, foto.',
+    'Tools dipakai: tab <b>Keluar-masuk tools</b> → catat tanggal keluar, tools, jumlah, dipakai oleh, untuk unit, <b>tenggat kembali</b> dan keperluan.',
+    'Saat dikembalikan: tekan tombol <b>Kembalikan</b> pada catatan itu, isi tanggal dan kondisi saat kembali.',
+    'Tools rusak: ubah kondisinya menjadi <b>Perlu perbaikan / Tidak layak</b> agar tidak dipinjamkan.'
+  ], ['Inspeksi yang sudah lewat dan tools lewat tenggat muncul sebagai peringatan di Beranda.'], 'Rigger / Safety Officer / Admin'],
+  hse: ['Cara input HSE', [
+    '<b>P2H</b> setiap pagi sebelum crane jalan: tekan <b>Isi P2H</b> → pilih unit & operator, isi HM, centang daftar periksa (OK / Tidak OK) → foto temuan bila ada → Simpan. Ada item <b>Tidak OK</b> = crane <b>tidak layak operasi</b>.',
+    '<b>Izin angkat</b>: sebelum mengangkat, isi pekerjaan, berat total, radius dan kapasitas load chart — aplikasi menghitung % kapasitas dan kategori (≥ 75% = kritis, wajib lifting plan).',
+    '<b>Safety talk</b>: catat topik, pemateri, jumlah peserta, foto kegiatan / daftar hadir.',
+    '<b>Insiden & near miss</b>: catat kejadian, unit, uraian, tindakan, foto; ubah status ke <b>Selesai</b> setelah ditindaklanjuti.'
+  ], ['Nomor izin angkat terisi otomatis.'], 'Safety Officer / operator / rigger'],
+  petty: ['Cara input Biaya penggantian (klaim ke pemilik alat)', [
+    'Setiap membeli barang / jasa untuk crane (suku cadang, oli, solar, tools, biaya operator / rigger, dll.) tekan <b>Catat biaya</b>.',
+    'Pilih tanggal dan unit — <b>pemilik alat terisi otomatis</b>. Pilih kategori, tulis uraian, jumlah barang, satuan, harga satuan (total terhitung otomatis).',
+    'Isi toko dan siapa yang membeli, lalu <b>foto nota / kwitansi</b> → Simpan. Status awal: <b>Belum diklaim</b>.',
+    'Saat akan menagih: di tabel <b>Per pemilik alat</b> tekan <b>Buat klaim</b>, pilih sampai tanggal berapa, periksa no. klaim → <b>Buat klaim</b>.',
+    'Surat klaim langsung tampil: tekan <b>Cetak / PDF</b> atau <b>Unduh Excel</b>, tandatangani lalu kirim ke pemilik alat beserta lampiran nota.',
+    'Setelah pemilik membayar: di <b>Daftar klaim</b> tekan <b>Sudah dibayar</b> dan isi tanggal bayar.'
+  ], ['Isi <b>Pemilik alat</b> di menu Unit crane dulu, kalau tidak tombol Buat klaim tidak muncul.', 'Biaya yang sudah diklaim tidak bisa ikut klaim lain. Salah klaim? Ubah status item kembali ke Belum diklaim.'], 'Admin Project / Finance'],
+  laporan: ['Cara memakai Laporan & cetak', [
+    '<b>Laporan harian</b>: pilih tanggal → <b>Cetak / PDF</b> (ringkasan unit, kru, HM, pergerakan, absensi, HSE).',
+    '<b>Rekap pemakaian unit</b>: pilih dari–sampai → jam operasi, HM, angkatan, BBM per unit dan daftar pergantian kru. Bisa cetak atau unduh Excel (CSV).',
+    '<b>Rekap timesheet owner</b>: format Excel persis dari owner (satu lembar per unit, dengan rumus & tanda tangan). Pilih periode & unit → <b>Unduh Excel</b>.',
+    '<b>Rekap absensi & lembur</b>: pilih bulan → cetak atau unduh.',
+    '<b>Rekap BBM / fuel</b>: pilih periode & unit → ringkasan per unit, pemakaian harian dan rincian pengisian → cetak atau <b>Unduh Excel</b>.',
+    '<b>Rekap biaya penggantian</b>: pilih no. klaim (untuk surat klaim) atau periode / pemilik / status → cetak atau <b>Unduh Excel</b>.'
+  ], ['Untuk menyimpan PDF: tekan Cetak / PDF lalu pilih <b>Simpan sebagai PDF</b> di jendela cetak.'], 'Semua sesuai hak akses'],
+  pengaturan: ['Cara memakai Pengaturan', [
+    '<b>Profil proyek</b>: nama perusahaan, proyek, jam kerja, harga catering, nama penanggung jawab rekap owner, logo.',
+    '<b>Daftar pilihan</b>: ubah isi pilihan (area, jenis crane, aktivitas, jabatan, kategori biaya penggantian, sumber BBM) — satu baris satu pilihan.',
+    '<b>Pengguna & PIN</b>: tambah pengguna, atur peran & PIN. Tekan <b>Lihat</b> untuk melihat PIN yang diganti pengguna sendiri; tekan <b>Blokir</b> untuk menutup akses pengguna bermasalah (<b>Buka blokir</b> untuk mengaktifkan lagi).',
+    '<b>Hak akses</b>: atur menu apa yang boleh dilihat / diisi / dihapus setiap peran.',
+    '<b>Sinkron & cadangan</b>: alamat Web App & token Google Sheets, sinkron manual, unduh cadangan (.json) secara berkala.'
+  ], ['Alamat server & token jangan ditulis di grup umum — kirim pribadi.'], 'Project Control']
+};
+function caraHTML(k){
+  const c = CARA[k]; if (!c) return '';
+  const [, L, T = [], siapa] = c;
+  return `${siapa ? `<p style="margin:0 0 8px;font-size:13px"><b>Diisi oleh:</b> ${siapa}</p>` : ''}<ol style="padding-left:20px;line-height:1.6;margin:0">${L.map(x => `<li style="margin-bottom:6px">${x}</li>`).join('')}</ol>${T.length ? `<div class="alert info" style="margin-top:10px">${ic('info')}<span><b>Penting:</b> ${T.join(' ')}</span></div>` : ''}`;
+}
+function caraInput(k){
+  const c = CARA[k]; if (!c) return;
+  openForm({title:c[0], val:{}, saveLabel:'Mengerti', fields:[{k:'isi', type:'info', html:'Ikuti langkah di bawah ini. Semua panduan ada di menu <b>Panduan / Cara input</b>.'}], onSave: () => {}});
+  const g = $('#modal .fgrid'); if (g) g.insertAdjacentHTML('afterend', `<div style="padding:4px 2px 0">${caraHTML(k)}</div>`);
+  const ok = $('#modal .mfoot .btn.pri'); if (ok) ok.onclick = () => closeForm();
+}
+let PANDUAN_Q = '';
+PAGES.panduan = () => {
+  const urut = ['umum'].concat(MENUS.map(m => m[0]).filter(k => k !== 'panduan' && CARA[k] && lv(k) >= 1));
+  const q = PANDUAN_Q.toLowerCase();
+  const tampil = urut.filter(k => !q || (CARA[k][0] + ' ' + CARA[k][1].join(' ') + ' ' + (CARA[k][2] || []).join(' ')).toLowerCase().includes(q));
+  let h = head('Panduan / Cara input', 'Langkah mengisi setiap menu', btn('Cetak / PDF panduan', 'cetakPanduan()', 'pri', 'print'));
+  h += `<div class="filters"><label style="flex:1 1 260px">Cari<input id="pgQ" value="${esc(PANDUAN_Q)}" placeholder="mis. lembur, klaim, BBM, PIN…" oninput="cariPanduan(this)"></label><button class="btn sm" onclick="document.querySelectorAll('#main details').forEach(d => d.open = true)">Buka semua</button></div>`;
+  h += tampil.map((k, i) => `<details class="panel" style="margin-bottom:10px" ${i === 0 || q ? 'open' : ''}><summary style="cursor:pointer;font-weight:600;font-size:16px">${esc(CARA[k][0])}</summary><div style="margin-top:12px">${caraHTML(k)}${k !== 'umum' ? `<div style="margin-top:10px">${btn('Buka menu ' + (MENUS.find(m => m[0] === k) || [k, k])[1], `go('${k}')`, 'sm')}</div>` : ''}</div></details>`).join('') || '<div class="panel empty">Tidak ada panduan yang cocok dengan pencarian.</div>';
+  return h;
+};
+function cariPanduan(el){ PANDUAN_Q = el.value; const pos = el.selectionStart; render(); const n = $('#pgQ'); if (n){ n.focus(); n.setSelectionRange(pos, pos); } }
+function cetakPanduan(){
+  const urut = ['umum'].concat(MENUS.map(m => m[0]).filter(k => k !== 'panduan' && CARA[k] && lv(k) >= 1));
+  cetak(kop('Panduan cara input aplikasi Crane Control', 'Untuk pengguna ' + esc(ROLES[SES.peran] || ''), false) + urut.map(k => `<h2 style="font-size:15px;margin:14px 0 4px">${esc(CARA[k][0])}</h2>${caraHTML(k).replace(/<svg[\s\S]*?<\/svg>/g, '')}`).join('') + foot());
+}
+
 /* ================= PENGATURAN ================= */
 PAGES.pengaturan = () => {
   const tab = VIEW.setTab, p = P();
@@ -2298,7 +2425,7 @@ PAGES.pengaturan = () => {
     const R = Object.keys(ROLES).filter(r => r !== 'pc');
     h += `<section class="panel"><p class="mut" style="margin:0 0 14px">Project Control selalu punya akses penuh. Menu Pengaturan hanya untuk Project Control. “Input & ubah” boleh menambah dan mengubah; “Penuh” juga boleh menghapus.</p>
       <div class="tbwrap"><table class="mtx" style="min-width:640px"><thead><tr><th>Menu</th>${R.map(r => `<th>${ROLES[r]}</th>`).join('')}</tr></thead><tbody>
-      ${MENUS.filter(x => x[0] !== 'pengaturan').map(([k,l]) => `<tr><td>${l}</td>${R.map(r => { const v = (m[r] && m[r][k] !== undefined) ? m[r][k] : DEF_AKSES[r][k]; return `<td><select data-akses="${r}|${k}" aria-label="${l} untuk ${ROLES[r]}">${LEVELS.map((t,i) => `<option value="${i}" ${+v===i?'selected':''}>${t}</option>`).join('')}</select></td>`; }).join('')}</tr>`).join('')}
+      ${MENUS.filter(x => x[0] !== 'pengaturan' && x[0] !== 'panduan').map(([k,l]) => `<tr><td>${l}</td>${R.map(r => { const v = (m[r] && m[r][k] !== undefined) ? m[r][k] : DEF_AKSES[r][k]; return `<td><select data-akses="${r}|${k}" aria-label="${l} untuk ${ROLES[r]}">${LEVELS.map((t,i) => `<option value="${i}" ${+v===i?'selected':''}>${t}</option>`).join('')}</select></td>`; }).join('')}</tr>`).join('')}
       </tbody></table></div><div class="mfoot">${btn('Kembalikan ke bawaan', 'resetAkses()')}<span style="flex:1"></span>${btn('Simpan hak akses', 'simpanAkses()', 'pri')}</div></section>`;
   } else {
     const contoh = TABLES.some(t => DB[t].some(r => r.contoh && !r.deleted));
