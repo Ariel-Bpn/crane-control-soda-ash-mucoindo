@@ -379,13 +379,13 @@ body.noscroll{overflow:hidden}
 const CONFIG = {
   SYNC_URL: '',
   TOKEN: '',
-  VERSION: '1.1.1'
+  VERSION: '1.2.0'
 };
 
 const STORE_KEY = 'crane_control_v1';
 const SES_KEY = 'crane_control_ses';
 const TABLES = ['UNIT','KRU','TS','GERAK','BBM','PETTY','KAS','ABS','CAT','TOOLS','PINJAM','P2H','IZIN','STALK','INSIDEN','USER','SET'];
-const NUMS = {UNIT:['tonase','tarif','stdBbm'],TS:['hmAwal','hmAkhir'],GERAK:['lift','beban'],BBM:['liter','hm','harga','total'],PETTY:['jumlah'],KAS:['jumlah'],KRU:['upahHarian','upahLembur'],ABS:['lembur'],CAT:['tambahan','harga','porsiSiang','porsiMalam'],TOOLS:['kapasitas','jumlah'],PINJAM:['jumlah'],P2H:[],IZIN:['beban','radius','kapChart'],STALK:['peserta'],INSIDEN:[],USER:[],SET:[]};
+const NUMS = {UNIT:['tonase','tarif','stdBbm','minCharge'],TS:['hmAwal','hmAkhir','penalti'],GERAK:['lift','beban'],BBM:['liter','hm','harga','total'],PETTY:['jumlah'],KAS:['jumlah'],KRU:['upahHarian','upahLembur'],ABS:['lembur'],CAT:['tambahan','harga','porsiSiang','porsiMalam'],TOOLS:['kapasitas','jumlah'],PINJAM:['jumlah'],P2H:[],IZIN:['beban','radius','kapChart'],STALK:['peserta'],INSIDEN:[],USER:[],SET:[]};
 const BOOLS = ['deleted','aktif','contoh','pinDefault'];
 const WITA = 8*3600e3;
 const OLD = '2000-01-01T00:00:00.000Z';
@@ -422,7 +422,7 @@ let DB = {}; TABLES.forEach(t => DB[t] = []);
 let META = {url:'', token:'', lastSync:''};
 let SES = null;
 let PAGE = 'beranda';
-let VIEW = {date:'', month:'', unit:'', lapTab:'harian', lapDate:'', lapFrom:'', lapTo:'', setTab:'profil', kruJab:''};
+let VIEW = {date:'', month:'', unit:'', lapUnit:'', lapTab:'harian', lapDate:'', lapFrom:'', lapTo:'', setTab:'profil', kruJab:''};
 let MODAL = false, PENDING = false, SYNCING = false, SYNC_STATE = 'local', SYNC_MSG = '';
 let syncTimer = null;
 
@@ -979,6 +979,10 @@ function formUnit(id){
       {k:'milik',label:'Kepemilikan',type:'select',options:['Sewa','Milik sendiri']},{k:'vendor',label:'Vendor / pemilik unit'},
       {k:'tarif',label:'Tarif sewa (Rp)',type:'number',hint:'Hanya tampil bagi pemegang akses kas proyek'},{k:'satuanTarif',label:'Satuan tarif',type:'select',options:['per jam','per hari','per bulan','lumpsum']},
       {k:'stdBbm',label:'Standar BBM (liter/jam)',type:'number',hint:'Dipakai untuk menandai pemakaian BBM berlebih'},
+      {k:'info_owner',type:'info',html:'<b>Untuk rekap timesheet owner</b> — kolom di bawah tampil di kepala rekap (Client, Contract Number, Area, Minimum Charge & tanda tangan pihak client).'},
+      {k:'klien',label:'Client / penyewa',ph:'mis. PT. Mega Perkasa Jaya'},{k:'noKontrak',label:'Contract number / PO',ph:'mis. PO - MPJ - 2026 - 0011'},
+      {k:'lokasiKlien',label:'Area di rekap owner',ph:'mis. PKT Bontang'},{k:'minCharge',label:'Minimum charge (jam per periode)',type:'number',ph:'mis. 200'},
+      {k:'ttdChecked',label:'Nama pemeriksa (Checked)',ph:'pihak client'},{k:'ttdApproved',label:'Nama penyetuju (Approved)',ph:'pihak client'},
       {k:'foto',label:'Foto unit',type:'photo'},{k:'catatan',label:'Catatan',type:'textarea',full:true}
     ],
     onSave: v => {
@@ -1035,9 +1039,9 @@ PAGES.gerak = () => {
     ${segs.length ? segs.map(g => `<tr><td class="mono"><b>${esc(unitKode(g.unit))}</b></td><td class="mono">${esc(g.mulai)}</td><td class="mono">${esc(g.selesai)}</td><td class="n">${n1(dur(g),2)} j</td><td>${pill(g.status)}</td><td>${esc(g.aktivitas||'')}</td><td>${esc(g.area||'')}</td><td class="n">${g.lift||0}×</td><td class="n">${g.beban ? n1(g.beban,2) + ' t' : '—'}</td><td>${esc(g.ket||'')}<div class="mut" style="font-size:12px">${esc(g.updatedBy||'')}</div></td><td class="act">${actBtns('GERAK', g.id, 'gerak', 'formGerak')}</td></tr>`).join('') : '<tr><td colspan="11" class="empty">Belum ada data.</td></tr>'}
   </tbody></table></div></section>`;
   const ts = rows('TS').filter(t => t.tanggal === d && (!VIEW.unit || t.unit === VIEW.unit)).sort((a,b) => unitKode(a.unit).localeCompare(unitKode(b.unit)));
-  h += `<section class="panel"><div class="ph-head"><h2 class="h2">Timesheet kru & hour meter</h2></div><div class="tbwrap"><table class="tb" style="min-width:820px"><thead><tr><th>Unit</th><th>Shift</th><th>Operator</th><th>Rigger</th><th>Helper</th><th class="n">HM awal</th><th class="n">HM akhir</th><th class="n">Selisih HM</th><th class="n">Jam operasi tercatat</th><th></th></tr></thead><tbody>
+  h += `<section class="panel"><div class="ph-head"><h2 class="h2">Timesheet kru & hour meter</h2></div><div class="tbwrap"><table class="tb" style="min-width:820px"><thead><tr><th>Unit</th><th>Shift</th><th>Operator</th><th>Rigger</th><th>Helper</th><th class="n">HM awal</th><th class="n">HM akhir</th><th class="n">Selisih HM</th><th class="n">Jam operasi tercatat</th><th class="n">Jam kerja timesheet</th><th></th></tr></thead><tbody>
     ${ts.length ? ts.map(t => { const dh = (Number(t.hmAkhir)||0) - (Number(t.hmAwal)||0), op = jamStatus(segsOf(d, t.unit), 'Operasi'); const beda = t.hmAkhir && Math.abs(dh - op) > 1;
-      return `<tr><td class="mono"><b>${esc(unitKode(t.unit))}</b></td><td>${esc(t.shift)}</td><td>${esc(kruNama(t.operator)||'—')}</td><td>${esc(kruNama(t.rigger)||'—')}</td><td>${esc([kruNama(t.helper1),kruNama(t.helper2)].filter(Boolean).join(', ')||'—')}</td><td class="n">${t.hmAwal!==''&&t.hmAwal!=null?n1(t.hmAwal):'—'}</td><td class="n">${t.hmAkhir?n1(t.hmAkhir):'—'}</td><td class="n">${t.hmAkhir?n1(dh):'—'}</td><td class="n">${n1(op)} j ${beda?'<span class="tag warn" title="Selisih HM berbeda lebih dari 1 jam dari jam operasi yang dicatat">cek</span>':''}</td><td class="act">${actBtns('TS', t.id, 'gerak', 'formTS')}</td></tr>`; }).join('') : '<tr><td colspan="10" class="empty">Belum ada timesheet kru pada tanggal ini.</td></tr>'}
+      return `<tr><td class="mono"><b>${esc(unitKode(t.unit))}</b></td><td>${esc(t.shift)}</td><td>${esc(kruNama(t.operator)||'—')}</td><td>${esc(kruNama(t.rigger)||'—')}</td><td>${esc([kruNama(t.helper1),kruNama(t.helper2)].filter(Boolean).join(', ')||'—')}</td><td class="n">${t.hmAwal!==''&&t.hmAwal!=null?n1(t.hmAwal):'—'}</td><td class="n">${t.hmAkhir?n1(t.hmAkhir):'—'}</td><td class="n">${t.hmAkhir?n1(dh):'—'}</td><td class="n">${n1(op)} j ${beda?'<span class="tag warn" title="Selisih HM berbeda lebih dari 1 jam dari jam operasi yang dicatat">cek</span>':''}</td><td class="n">${tsJam(t) || Number(t.penalti) ? n1(tsJam(t) + (Number(t.penalti)||0)) + ' j' : '—'}</td><td class="act">${actBtns('TS', t.id, 'gerak', 'formTS')}</td></tr>`; }).join('') : '<tr><td colspan="11" class="empty">Belum ada timesheet kru pada tanggal ini.</td></tr>'}
   </tbody></table></div></section>`;
   return h;
 };
@@ -1092,6 +1096,7 @@ function formTS(id){
   const prevTS = x => rows('TS').filter(r => r.unit === x.unit && (r.tanggal < x.tanggal || (r.tanggal === x.tanggal && r.shift === 'Siang' && x.shift === 'Malam'))).sort((a,b) => (b.tanggal + (b.shift === 'Malam' ? '2' : '1')).localeCompare(a.tanggal + (a.shift === 'Malam' ? '2' : '1')))[0];
   const KF = ['operator','rigger','helper1','helper2','signalman'];
   if (!id && t.unit){ const prev = prevTS(t); if (prev){ KF.forEach(k => t[k] = prev[k]); t.hmAwal = prev.hmAkhir || ''; } }
+  if (!id) blokBawaan(t);
   openForm({title: id ? 'Ubah timesheet' : 'Timesheet kru & hour meter', val:t,
     note:'Satu timesheet per unit per shift. Kru & HM awal otomatis diambil dari timesheet terakhir unit yang sama.',
     fields:[
@@ -1100,9 +1105,15 @@ function formTS(id){
       {k:'rigger',label:'Rigger',type:'select',options:byJab('Rigger').length ? byJab('Rigger') : any},{k:'helper1',label:'Helper 1',type:'select',options:byJab('Helper').length ? byJab('Helper') : any},
       {k:'helper2',label:'Helper 2',type:'select',options:byJab('Helper').length ? byJab('Helper') : any},{k:'signalman',label:'Signalman (bila ada)',type:'select',options:byJab('Signalman').length ? byJab('Signalman') : any},
       {k:'hmAwal',label:'HM awal',type:'number'},{k:'hmAkhir',label:'HM akhir',type:'number'},
+      {k:'info_jam',type:'info',html:'<b>Jam kerja untuk rekap timesheet owner</b> — isi sesuai timesheet harian yang ditandatangani. Kosongkan blok yang tidak dipakai.'},
+      {k:'pagiMulai',label:'Pagi (morning) — dari',type:'time'},{k:'pagiSelesai',label:'Pagi (morning) — sampai',type:'time'},
+      {k:'soreMulai',label:'Siang (afternoon) — dari',type:'time'},{k:'soreSelesai',label:'Siang (afternoon) — sampai',type:'time'},
+      {k:'malamMulai',label:'Malam (evening) — dari',type:'time'},{k:'malamSelesai',label:'Malam (evening) — sampai',type:'time'},
+      {k:'penalti',label:'Penalty (jam)',type:'number',hint:'Diisi bila ada saja. Boleh minus (potongan) atau plus.'},{k:'remarks',label:'Remarks (tampil di rekap owner)'},
       {k:'catatan',label:'Catatan',type:'textarea',full:true}
     ],
     onChange: e => {
+      if (!id && e.target.dataset.k === 'shift'){ const t2 = {shift:fval('shift')}; blokBawaan(t2); BLOK.forEach(([k]) => { fset(k + 'Mulai', t2[k + 'Mulai'] || ''); fset(k + 'Selesai', t2[k + 'Selesai'] || ''); }); }
       if (id || !['unit','tanggal','shift'].includes(e.target.dataset.k)) return;
       const prev = prevTS({unit:fval('unit'), tanggal:fval('tanggal'), shift:fval('shift')});
       if (prev){ KF.forEach(k => fset(k, prev[k] || '')); fset('hmAwal', prev.hmAkhir ?? ''); }
@@ -1110,6 +1121,9 @@ function formTS(id){
     onSave: v => {
       if (rows('TS').some(x => x.id !== id && x.tanggal === v.tanggal && x.unit === v.unit && x.shift === v.shift)) return 'Timesheet unit ini untuk tanggal & shift yang sama sudah ada. Ubah yang lama saja.';
       if (v.hmAwal !== '' && v.hmAkhir !== '' && v.hmAkhir < v.hmAwal) return 'HM akhir tidak boleh lebih kecil dari HM awal.';
+      for (const [k,l] of BLOK){ const a = v[k + 'Mulai'], b = v[k + 'Selesai'];
+        if (!!a !== !!b) return `Jam ${l} harus diisi lengkap (dari & sampai) atau dikosongkan.`;
+        if (a && b <= a) return `Jam ${l}: "sampai" harus setelah "dari". Jam setelah tengah malam dicatat di timesheet tanggal berikutnya.`; }
       const names = [v.operator, v.rigger, v.helper1, v.helper2, v.signalman].filter(Boolean);
       if (new Set(names).size !== names.length) return 'Nama kru yang sama dipilih lebih dari sekali.';
       const dobel = rows('TS').find(x => x.id !== id && x.tanggal === v.tanggal && x.shift === v.shift && x.unit !== v.unit && [x.operator,x.rigger,x.helper1,x.helper2,x.signalman].some(n => n && names.includes(n)));
@@ -1233,6 +1247,7 @@ function formKas(id, jenis){
 /* ================= LAPORAN ================= */
 PAGES.laporan = () => {
   const tab = VIEW.lapTab; const T = [['harian','Laporan harian'],['rekap','Rekap unit per periode']];
+  T.push(['owner','Rekap timesheet owner']);
   if (lv('absensi') >= 1) T.push(['absensi','Rekap absensi & lembur']);
   if (lv('petty') >= 1 || lv('kas') >= 1) T.push(['keu','Rekap keuangan']);
   let h = head('Laporan & cetak', 'Cetak ke kertas A4 atau simpan sebagai PDF');
@@ -1240,6 +1255,8 @@ PAGES.laporan = () => {
   if (tab === 'harian'){
     h += `<div class="filters"><label>Tanggal<input type="date" value="${VIEW.lapDate}" onchange="VIEW.lapDate=this.value||today();render()"></label>${btn('Cetak / PDF', 'cetakHarian()', 'pri', 'print')}</div>`;
     h += `<div class="panel" style="background:#fff;color:#111;overflow-x:auto"><div style="min-width:720px">${htmlHarian(VIEW.lapDate, true)}</div></div>`;
+  } else if (tab === 'owner'){
+    h += pageOwner();
   } else if (tab === 'absensi'){
     h += `<div class="filters"><label>Bulan<input type="month" value="${VIEW.month}" onchange="VIEW.month=this.value||today().slice(0,7);render()"></label>${btn('Cetak / PDF', 'cetakAbs()', 'pri', 'print')}${btn('Unduh Excel (CSV)', 'csvAbs()', '', 'dl')}</div>`;
     h += `<div class="panel" style="background:#fff;color:#111;overflow-x:auto"><div style="min-width:1100px;font-size:11px">${htmlAbs(true).replace(/<style>.*?<\/style>/, '')}</div></div>`;
@@ -1784,6 +1801,211 @@ function berandaAlerts(d){
 }
 </script>
 <script>
+/* ================= REKAP TIMESHEET FORMAT OWNER ================= */
+const BLOK = [['pagi','Pagi (morning)'],['sore','Siang (afternoon)'],['malam','Malam (evening)']];
+const blokJam = (a, b) => (a && b && b > a) ? hrs(b) - hrs(a) : 0;
+const tsJam = t => BLOK.reduce((s,[k]) => s + blokJam(t[k + 'Mulai'], t[k + 'Selesai']), 0);
+function blokBawaan(t){
+  const p = P();
+  if (t.shift === 'Malam'){ t.pagiMulai = t.pagiSelesai = t.soreMulai = t.soreSelesai = ''; t.malamMulai = t.malamSelesai = ''; return; }
+  t.pagiMulai = p.jamMasuk || '07:00'; t.pagiSelesai = '12:00'; t.soreMulai = '13:00'; t.soreSelesai = p.jamPulang || '17:00'; t.malamMulai = t.malamSelesai = '';
+}
+const SINGKAT = {'Rough terrain crane':'RTC','All terrain crane':'ATC','Crawler crane':'CC','Truck crane':'TC','Mobile crane':'MC'};
+const tglOw = d => { const x = new Date(d + 'T00:00:00Z'); return String(x.getUTCDate()).padStart(2,'0') + ' ' + BLN[x.getUTCMonth()] + ' ' + x.getUTCFullYear(); };
+function owRange(){
+  const f = VIEW.lapFrom, t = VIEW.lapTo;
+  if (!f || !t) return {err:'Isi tanggal "Dari" dan "Sampai".'};
+  if (t < f) return {err:'Tanggal "Sampai" harus setelah "Dari".'};
+  const days = []; for (let d = f; d <= t && days.length <= 62; d = addDays(d, 1)) days.push(d);
+  if (days.length > 62) return {err:'Periode maksimal 62 hari.'};
+  return {f, t, days};
+}
+function dataOwner(u, g){
+  const TS = rows('TS').filter(x => x.unit === u.id && x.tanggal >= g.f && x.tanggal <= g.t);
+  const R = g.days.map(d => {
+    const L = TS.filter(x => x.tanggal === d).sort((a,b) => (a.shift === 'Malam') - (b.shift === 'Malam'));
+    const r = {d};
+    BLOK.forEach(([k]) => { const s = L.find(x => x[k + 'Mulai'] && x[k + 'Selesai']); r[k] = s ? [s[k + 'Mulai'], s[k + 'Selesai']] : null; });
+    r.sub = BLOK.reduce((a,[k]) => a + (r[k] ? blokJam(r[k][0], r[k][1]) : 0), 0);
+    r.pen = L.reduce((a,x) => a + (Number(x.penalti)||0), 0);
+    r.tot = r.sub + r.pen;
+    r.rem = L.map(x => x.remarks).filter(Boolean).join('; ');
+    return r;
+  });
+  const cnt = {}; TS.forEach(x => { if (x.operator) cnt[x.operator] = (cnt[x.operator]||0) + 1; });
+  const opId = Object.keys(cnt).sort((a,b) => cnt[b] - cnt[a])[0], op = opId ? byId('KRU', opId) : null;
+  const sum = k => R.reduce((a,r) => a + r[k], 0), min = Number(u.minCharge)||0, p = P();
+  return {u, R, n:TS.length,
+    nama: op ? op.nama : '-', jab: op ? op.jabatan : 'Operator', area: u.lokasiKlien || u.area || '-', klien: u.klien || '-',
+    judul: [u.jenis, u.merk].filter(Boolean).join(' - ').toUpperCase(),
+    tipe: [SINGKAT[u.jenis] || u.jenis || '', [u.merk, u.tonase ? n1(u.tonase) + 'T' : ''].filter(Boolean).join(' ')].filter(Boolean).join(' - ') || '-',
+    equip: u.noSeri || '-', kontrak: u.noKontrak || '-', periode: tglOw(g.f) + ' s/d ' + tglOw(g.t),
+    sub:sum('sub'), pen:sum('pen'), tot:sum('tot'), min, ot: sum('tot') - min,
+    ttd: [['In Charge', p.ttdInCharge || '', p.nama], ['Checked', u.ttdChecked || '', u.klien || ''], ['Approved', u.ttdApproved || '', u.klien || '']]};
+}
+function ownerList(g){
+  const U = units().filter(u => !VIEW.lapUnit || u.id === VIEW.lapUnit);
+  const D = U.map(u => dataOwner(u, g));
+  return VIEW.lapUnit ? D : D.filter(x => x.n);
+}
+function pageOwner(){
+  const U = units(), g = owRange();
+  let h = `<div class="filters"><label>Unit<select onchange="VIEW.lapUnit=this.value;render()">${opts(U.map(u => [u.id, u.kode + ' · ' + (u.jenis||'')]), VIEW.lapUnit, 'Semua unit (satu lembar per unit)')}</select></label>
+    <label>Dari<input type="date" value="${VIEW.lapFrom}" onchange="VIEW.lapFrom=this.value;render()"></label><label>Sampai<input type="date" value="${VIEW.lapTo}" onchange="VIEW.lapTo=this.value;render()"></label>
+    ${btn('Cetak / PDF', 'cetakOwner()', 'pri', 'print')}${btn('Unduh Excel (format owner)', 'unduhOwner()', '', 'dl')}</div>
+    <p class="mut" style="font-size:13px;margin:0 0 12px">Jam diambil dari menu <b>Jam pergerakan › Timesheet kru & HM</b> (blok Pagi / Siang / Malam, Penalty & Remarks). Client, Contract Number, Minimum Charge & nama Checked/Approved diisi di data <b>Unit crane</b>; nama In Charge di <b>Pengaturan › Profil</b>.</p>`;
+  if (g.err) return h + `<div class="panel empty">${esc(g.err)}</div>`;
+  const D = ownerList(g);
+  if (!D.length) return h + '<div class="panel empty">Belum ada timesheet unit pada periode ini.</div>';
+  const kurang = D.filter(x => x.klien === '-' || x.kontrak === '-' || !x.min).map(x => x.u.kode);
+  if (kurang.length) h += `<div class="alert" style="margin-bottom:12px">${ic('warn')}<span>Data client / contract number / minimum charge belum lengkap untuk: <b>${kurang.map(esc).join(', ')}</b>. Lengkapi di menu Unit crane › Ubah.</span></div>`;
+  return h + D.map(x => `<div class="panel" style="background:#fff;color:#111;overflow-x:auto;margin-bottom:14px"><div style="min-width:860px">${htmlOwner1(x)}</div></div>`).join('');
+}
+const hm = v => v ? esc(v) : '';
+const jj = v => { const m = Math.round(v * 60); return Math.floor(m/60) + ':' + String(m % 60).padStart(2,'0'); };
+const nn = v => (Math.round(v * 100) / 100).toLocaleString('id-ID');
+function htmlOwner1(x){
+  const B = 'border:1px solid #444;padding:3px 5px;text-align:center', BL = B + ';text-align:left', TH = B + ';background:#D9D9D9;font-weight:bold';
+  const info = [['Name', x.nama], ['Position', x.jab], ['Area', x.area], ['Client', x.klien], ['Type/Plat Equipment', x.tipe], ['Equipment Number', x.equip], ['Contract Number', x.kontrak], ['Work Period', x.periode]];
+  const blk = (r, k) => r[k] ? `<td style="${B}">${hm(r[k][0])}</td><td style="${B}">${hm(r[k][1])}</td><td style="${B}">${jj(blokJam(r[k][0], r[k][1]))}</td>` : `<td style="${B}"></td><td style="${B}"></td><td style="${B}">0:00</td>`;
+  return `<div style="page-break-after:always;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#000">
+    <div style="text-align:center;font-size:18px;font-weight:bold;margin:4px 0 12px">SUMMARY OF DAILY TIMESHEET</div>
+    <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:10px"><table style="border-collapse:collapse;font-size:11px">${info.map(([l,v]) => `<tr><td style="padding:1px 8px 1px 0;white-space:nowrap">${l}</td><td style="padding:1px 0">: ${esc(v)}</td></tr>`).join('')}</table>
+    <div style="flex:1;text-align:center;font-weight:bold;font-size:13px">${esc(x.judul)}</div><div style="align-self:center;font-weight:bold">${esc(P().nama)}</div></div>
+    <table style="width:100%;border-collapse:collapse;font-size:11px"><thead>
+      <tr><th rowspan="2" style="${TH}">No</th><th rowspan="2" style="${TH}">Date</th><th colspan="10" style="${TH}">Actual Working Hours</th><th rowspan="2" style="${TH}">Penalty</th><th rowspan="2" style="${TH}">Total Working Hours</th><th rowspan="2" style="${TH};width:24%">Remarks</th></tr>
+      <tr><th colspan="2" style="${TH}">Morning</th><th style="${TH}">Total</th><th colspan="2" style="${TH}">Afternoon</th><th style="${TH}">Total</th><th colspan="2" style="${TH}">Evening</th><th style="${TH}">Total</th><th style="${TH}">Sub-Total</th></tr></thead><tbody>
+      ${x.R.map((r,i) => `<tr><td style="${B}">${i+1}</td><td style="${B};white-space:nowrap">${tgl(r.d)}</td>${blk(r,'pagi')}${blk(r,'sore')}${blk(r,'malam')}<td style="${B}">${nn(r.sub)}</td><td style="${B}">${r.pen ? nn(r.pen) : ''}</td><td style="${B}">${nn(r.tot)}</td><td style="${BL}">${esc(r.rem)}</td></tr>`).join('')}
+      <tr><td colspan="11" style="${B};font-weight:bold">TOTAL</td><td style="${B};font-weight:bold">${nn(x.sub)}</td><td style="${B};font-weight:bold">${nn(x.pen)}</td><td style="${B};font-weight:bold">${nn(x.tot)}</td><td style="${B}"></td></tr>
+      <tr><td colspan="11" style="${B};font-weight:bold">MINIMUM CHARGE</td><td style="${B}">${nn(x.min)}</td><td style="${B}"></td><td style="${B}">${nn(x.min)}</td><td style="${B}"></td></tr>
+      <tr><td colspan="11" style="${B};font-weight:bold">TOTAL OVERTIME</td><td style="${B}"></td><td style="${B}"></td><td style="${B};font-weight:bold">${nn(x.ot)}</td><td style="${B}"></td></tr>
+    </tbody></table>
+    <table style="width:100%;border-collapse:collapse;margin-top:18px;font-size:11px;page-break-inside:avoid"><tr>${x.ttd.map(t => `<td style="${B};font-weight:bold;width:33%">${t[0]}</td>`).join('')}</tr>
+      <tr>${x.ttd.map(() => `<td style="${B};height:70px"></td>`).join('')}</tr><tr>${x.ttd.map(t => `<td style="${B};font-weight:bold">${esc(t[1]) || '&nbsp;'}</td>`).join('')}</tr><tr>${x.ttd.map(t => `<td style="${B}">${esc(t[2])}</td>`).join('')}</tr></table></div>`;
+}
+function cetakOwner(){
+  const g = owRange(); if (g.err) return toast(g.err);
+  const D = ownerList(g); if (!D.length) return toast('Belum ada timesheet unit pada periode ini.');
+  cetak(`<style>@page{size:A4 portrait;margin:8mm}</style>` + D.map(htmlOwner1).join(''));
+}
+
+/* ---- pembuat file .xlsx (tanpa pustaka luar) ---- */
+const XLSX = (() => {
+  const T = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; T[n] = c >>> 0; }
+  const crc = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files){
+    const enc = new TextEncoder(), out = [], cd = []; let off = 0;
+    files.forEach(([name, text]) => {
+      const nm = enc.encode(name), d = enc.encode(text), c = crc(d);
+      const h = new DataView(new ArrayBuffer(30));
+      [[0,0x04034b50,4],[4,20,2],[6,0,2],[8,0,2],[10,0,2],[12,33,2],[14,c,4],[18,d.length,4],[22,d.length,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,s]) => s === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+      const e = new DataView(new ArrayBuffer(46));
+      [[0,0x02014b50,4],[4,20,2],[6,20,2],[8,0,2],[10,0,2],[12,0,2],[14,33,2],[16,c,4],[20,d.length,4],[24,d.length,4],[28,nm.length,2],[30,0,2],[32,0,2],[34,0,2],[36,0,2],[38,0,4],[42,off,4]].forEach(([o,v,s]) => s === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+      out.push(h, nm, d); cd.push(e, nm); off += 30 + nm.length + d.length;
+    });
+    const size = cd.reduce((a,x) => a + x.byteLength, 0), z = new DataView(new ArrayBuffer(22));
+    [[0,0x06054b50,4],[4,0,2],[6,0,2],[8,files.length,2],[10,files.length,2],[12,size,4],[16,off,4],[20,0,2]].forEach(([o,v,s]) => s === 4 ? z.setUint32(o, v, true) : z.setUint16(o, v, true));
+    return new Blob([...out, ...cd, z], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  const x = s => String(s ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const ci = c => c.split('').reduce((a,ch) => a * 26 + ch.charCodeAt(0) - 64, 0);
+  // gaya sel: 0 biasa · 1 judul · 2 tebal · 3 kepala tabel · 4 teks bingkai · 5 tanggal · 6 jam · 7 angka · 8 teks kiri bingkai · 9 angka tebal · 10 teks tebal bingkai · 11 judul alat · 12 ttd tebal tengah · 13 ttd tengah
+  const XF = [[0,0,0,0,''],[0,2,0,0,'center'],[0,1,0,0,''],[0,1,2,1,'center',1],[0,0,0,1,'center'],[164,0,0,1,'center'],[165,0,0,1,'center'],[0,0,0,1,'center'],[0,0,0,1,'left',1],[0,1,0,1,'center'],[0,1,0,1,'center'],[0,3,0,0,'center'],[0,1,0,1,'center'],[0,0,0,1,'center']];
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="2"><numFmt numFmtId="164" formatCode="dd\\-mmm\\-yy"/><numFmt numFmtId="165" formatCode="h:mm"/></numFmts>
+<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><name val="Calibri"/></font><font><b/><sz val="12"/><name val="Calibri"/></font></fonts>
+<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right><top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="${XF.length}">${XF.map(([nf,fo,fi,bo,ha,wr]) => `<xf numFmtId="${nf}" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0"${nf?' applyNumberFormat="1"':''}${fo?' applyFont="1"':''}${fi?' applyFill="1"':''}${bo?' applyBorder="1"':''} applyAlignment="1"><alignment${ha?` horizontal="${ha}"`:''} vertical="center"${wr?' wrapText="1"':''}/></xf>`).join('')}</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  function sheet(cells, merges, cols, heights){
+    const rowsXml = Object.keys(cells).map(Number).sort((a,b) => a - b).map(r => `<row r="${r}"${heights[r] ? ` ht="${heights[r]}" customHeight="1"` : ''}>` + Object.keys(cells[r]).sort((a,b) => ci(a) - ci(b)).map(c => {
+      const v = cells[r][c], ref = c + r, s = ` s="${v.s||0}"`;
+      if (v.f) return `<c r="${ref}"${s}><f>${x(v.f)}</f><v>${Math.round((v.v||0) * 1e9) / 1e9}</v></c>`;
+      if (v.t === 'n') return `<c r="${ref}"${s}><v>${v.v}</v></c>`;
+      if (v.v === undefined || v.v === '') return `<c r="${ref}"${s}/>`;
+      return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${x(v.v)}</t></is></c>`;
+    }).join('') + '</row>').join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>
+<cols>${cols.map(([c,w]) => `<col min="${ci(c)}" max="${ci(c)}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowsXml}</sheetData>
+<mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  }
+  function book(sheets){ // [{name, xml}]
+    const files = [
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+      ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s,i) => `<sheet name="${x(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i) => `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml', styles]
+    ].concat(sheets.map((s,i) => [`xl/worksheets/sheet${i+1}.xml`, s.xml]));
+    return zip(files);
+  }
+  return {sheet, book};
+})();
+function xlOwner(o){
+  const C = {}, M = [], put = (r, c, v) => { (C[r] = C[r] || {})[c] = v; };
+  const COLS = 'BCDEFGHIJKLMNOPQRS'.split('');
+  const box = (r1, r2, s) => { for (let r = r1; r <= r2; r++) COLS.forEach(c => put(r, c, {s})); };
+  const fill = (r, c1, c2, s) => COLS.slice(COLS.indexOf(c1), COLS.indexOf(c2) + 1).forEach(c => put(r, c, {s}));
+  const tm = s => s ? hrs(s) / 24 : 0;
+  const ser = d => (Date.UTC(+d.slice(0,4), +d.slice(5,7) - 1, +d.slice(8,10)) - Date.UTC(1899, 11, 30)) / 864e5;
+  put(2, 'B', {v:'SUMMARY OF DAILY TIMESHEET', s:1}); M.push('B2:S5');
+  [['Name ', o.nama], ['Position', o.jab], ['Area ', o.area], ['Cient', o.klien], ['Type/Plat Equipment', o.tipe], ['Equipment Number', o.equip], ['Contract Number', o.kontrak], ['Work Period ', o.periode]]
+    .forEach(([l, v], i) => { put(6 + i, 'B', {v:l.replace('Cient','Client'), s:0}); put(6 + i, 'D', {v:': ' + v, s:0}); });
+  put(6, 'H', {v:o.judul, s:11}); M.push('H6:Q6');
+  put(10, 'R', {v:P().nama, s:2}); M.push('R10:S10');
+  box(15, 16, 3);
+  put(15, 'B', {v:'No', s:3}); put(15, 'C', {v:'Date', s:3}); put(15, 'D', {v:'Actual Working Hours', s:3}); put(15, 'Q', {v:'Penalty', s:3}); put(15, 'R', {v:'Total Working Hours', s:3}); put(15, 'S', {v:'Remarks', s:3});
+  put(16, 'D', {v:'Morning', s:3}); put(16, 'G', {v:'Total', s:3}); put(16, 'H', {v:'Afternoon', s:3}); put(16, 'K', {v:'Total', s:3}); put(16, 'L', {v:'Evening', s:3}); put(16, 'O', {v:'Total', s:3}); put(16, 'P', {v:'Sub-Total', s:3});
+  M.push('B15:B16','C15:C16','D15:P15','Q15:Q16','R15:R16','S15:S16','D16:F16','H16:J16','L16:N16');
+  const r0 = 17, last = r0 + o.R.length - 1;
+  o.R.forEach((r, i) => {
+    const n = r0 + i; box(n, n, 4);
+    put(n, 'B', {t:'n', v:i + 1, s:4}); put(n, 'C', {t:'n', v:ser(r.d), s:5});
+    [['pagi','D','F','G'],['sore','H','J','K'],['malam','L','N','O']].forEach(([k,a,b,t]) => {
+      const v = r[k] || ['',''];
+      put(n, a, v[0] ? {t:'n', v:tm(v[0]), s:6} : {s:6}); put(n, b, v[1] ? {t:'n', v:tm(v[1]), s:6} : {s:6});
+      put(n, t, {f:`${b}${n}-${a}${n}`, v:tm(v[1]) - tm(v[0]), s:6});
+    });
+    put(n, 'P', {f:`(G${n}+K${n}+O${n})*24`, v:r.sub, s:7});
+    put(n, 'Q', r.pen ? {t:'n', v:r.pen, s:7} : {s:7});
+    put(n, 'R', {f:`P${n}+Q${n}`, v:r.tot, s:7});
+    put(n, 'S', {v:r.rem, s:8});
+  });
+  const tR = last + 1, mR = tR + 1, oR = tR + 2;
+  box(tR, oR, 4);
+  put(tR, 'B', {v:'TOTAL', s:10}); fill(tR, 'C', 'N', 10); M.push(`B${tR}:N${tR}`);
+  put(tR, 'P', {f:`SUM(P${r0}:P${last})`, v:o.sub, s:9}); put(tR, 'Q', {f:`SUM(Q${r0}:Q${last})`, v:o.pen, s:9}); put(tR, 'R', {f:`SUM(R${r0}:R${last})`, v:o.tot, s:9});
+  put(mR, 'B', {v:'MINIMUM CHARGE', s:10}); fill(mR, 'C', 'N', 10); M.push(`B${mR}:N${mR}`);
+  put(mR, 'P', {t:'n', v:o.min, s:7}); put(mR, 'R', {t:'n', v:o.min, s:7});
+  put(oR, 'B', {v:'TOTAL OVERTIME', s:10}); fill(oR, 'C', 'N', 10); M.push(`B${oR}:N${oR}`);
+  put(oR, 'R', {f:`R${tR}-R${mR}`, v:o.ot, s:9});
+  const s1 = oR + 2, sp = [['D','I'],['J','N'],['O','R']];
+  o.ttd.forEach(([lab, nama, pt], i) => {
+    const [a, b] = sp[i];
+    fill(s1, a, b, 12); put(s1, a, {v:lab, s:12}); M.push(`${a}${s1}:${b}${s1}`);
+    for (let r = s1 + 1; r <= s1 + 4; r++) fill(r, a, b, 13); M.push(`${a}${s1+1}:${b}${s1+4}`);
+    fill(s1 + 5, a, b, 12); put(s1 + 5, a, {v:nama, s:12}); M.push(`${a}${s1+5}:${b}${s1+5}`);
+    fill(s1 + 6, a, b, 13); put(s1 + 6, a, {v:pt, s:13}); M.push(`${a}${s1+6}:${b}${s1+6}`);
+  });
+  const cols = [['A',3],['B',4.7],['C',11],['D',7.8],['E',1.5],['F',7.8],['G',8.2],['H',7.8],['I',1.5],['J',7.8],['K',8.2],['L',7.8],['M',1.7],['N',7.8],['O',8.2],['P',9.2],['Q',8.5],['R',11.2],['S',36.5]];
+  return XLSX.sheet(C, M, cols, {15:20, 16:20});
+}
+function unduhOwner(){
+  const g = owRange(); if (g.err) return toast(g.err);
+  const D = ownerList(g); if (!D.length) return toast('Belum ada timesheet unit pada periode ini.');
+  const used = new Set();
+  const sheets = D.map(o => { let nm = (o.u.kode + ' ' + (SINGKAT[o.u.jenis] || '') + (o.u.tonase ? ' ' + n1(o.u.tonase) + 'T' : '')).replace(/[\[\]:*?\/\\]/g, '-').trim().slice(0, 31) || 'Unit'; let k = nm, i = 2; while (used.has(k.toLowerCase())) k = nm.slice(0, 28) + ' ' + i++; used.add(k.toLowerCase()); return {name:k, xml:xlOwner(o)}; });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(XLSX.book(sheets));
+  a.download = `Rekap_Timesheet_Crane_${g.f}_${g.t}${VIEW.lapUnit ? '_' + unitKode(VIEW.lapUnit) : ''}.xlsx`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  toast('File Excel diunduh (' + sheets.length + ' lembar)');
+}
+</script>
+<script>
 /* ================= PENGATURAN ================= */
 PAGES.pengaturan = () => {
   const tab = VIEW.setTab, p = P();
@@ -1838,6 +2060,7 @@ function formProfil(){
       {k:'mitra',label:'Tampilkan logo mitra (KIE · Mucoindo · MPJ · AEN)',type:'select',req:true,options:['Ya','Tidak']},{k:'hargaCatering',label:'Harga catering per porsi (Rp)',type:'number'},
       {k:'jamMasuk',label:'Jam masuk normal',type:'time',req:true},{k:'jamPulang',label:'Jam pulang normal',type:'time',req:true},
       {k:'minLemburMakan',label:'Lembur minimal dapat makan malam (jam)',type:'number',req:true},
+      {k:'ttdInCharge',label:'Nama penanggung jawab (In Charge) di rekap timesheet owner',full:true},
       {k:'logo',label:'Ganti logo utama (kosongkan untuk memakai logo AEN bawaan)',type:'photo'}],
     onSave: v => { if (v.jamPulang <= v.jamMasuk) return 'Jam pulang harus setelah jam masuk.'; putSet('profil', Object.assign({}, getSet('profil', {}), v)); toast('Profil tersimpan'); }
   });
@@ -1965,6 +2188,8 @@ function contohLanjutan(d0, d1, U, K, m){
     if (k.nama === 'Operator A' && d === d1){ pulang = '19:00'; lembur = 2; }
     save('ABS', m({id:absId(d, k.id), tanggal:d, kru:k.id, kode, masuk, pulang, lembur, ket}), true);
   }));
+  rows('TS').filter(t => t.contoh).forEach(t => { const b = {shift:t.shift}; blokBawaan(b); if (t.tanggal === d0 && nowHM() < (b.soreSelesai || '')) { b.soreMulai = b.soreSelesai = ''; } save('TS', Object.assign({id:t.id}, b), true); });
+  rows('UNIT').filter(u => u.contoh).forEach(u => save('UNIT', {id:u.id, klien:'PT Klien Contoh', noKontrak:'PO-CONTOH-001', lokasiKlien:'Bontang', minCharge:200}, true));
   save('CAT', m({id:'cat-' + d1, tanggal:d1, vendor:'Catering lokal Bontang', harga:35000, tambahan:2, alasan:'2 pengawas klien ikut makan', status:'Disetujui', disetujui:'Finance'}), true);
   save('CAT', m({id:'cat-' + d0, tanggal:d0, vendor:'Catering lokal Bontang', harga:35000, tambahan:1, alasan:'Tamu dari vendor crane', status:'Menunggu persetujuan'}), true);
   const T = [['WR-01','Wire rope sling','Wire rope sling','Ø22 mm × 8 m',6.3,4,'pcs'],['WS-01','Webbing sling 5 t','Webbing sling','100 mm × 6 m',5,6,'pcs'],['SH-01','Shackle 8,5 t','Shackle','7/8"',8.5,10,'pcs'],['SB-01','Spreader bar 10 t','Spreader bar / lifting beam','6 m',10,1,'unit'],['CB-01','Chain block 5 t','Chain block / lever hoist','lift 3 m',5,2,'unit'],['TL-01','Tag line','Tag line','Ø16 mm × 20 m',0,6,'roll'],['LC-01','Load cell 25 t','Load cell','digital',25,1,'unit'],['OP-01','Outrigger pad','Outrigger pad','1,2 × 1,2 m',0,8,'pcs']];
