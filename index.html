@@ -380,7 +380,7 @@ body.noscroll{overflow:hidden}
 const CONFIG = {
   SYNC_URL: '',
   TOKEN: '',
-  VERSION: '1.4.0'
+  VERSION: '1.4.1'
 };
 
 const STORE_KEY = 'crane_control_v1';
@@ -786,15 +786,15 @@ function formSave(){
 function formDelete(){ const fn = FORM.onDelete; closeForm(); fn(); }
 async function formPhoto(k, input){
   const f = input.files && input.files[0]; if (!f) return;
-  try { const d = await compressImg(f, FORM.logoMode ? 'png' : 'jpeg'); FORM.photos[k] = d; const im = $('#pv_' + k); im.src = d; im.classList.remove('hidden'); $('#pr_' + k).classList.remove('hidden'); }
+  try { const d = await compressImg(f, FORM.logoMode ? 'png' : 'jpeg', FORM.imgW); FORM.photos[k] = d; const im = $('#pv_' + k); im.src = d; im.classList.remove('hidden'); $('#pr_' + k).classList.remove('hidden'); }
   catch (e) { toast('Foto tidak bisa dibaca'); }
 }
 function formPhotoClear(k){ FORM.photos[k] = ''; $('#pv_' + k).classList.add('hidden'); $('#pr_' + k).classList.add('hidden'); }
-function compressImg(file, fmt){
+function compressImg(file, fmt, maxW){
   return new Promise((res, rej) => {
     const fr = new FileReader();
     fr.onload = () => { const im = new Image(); im.onload = () => {
-      let w = fmt === 'png' ? 220 : 520, q = .72, out = '';
+      let w = maxW || (fmt === 'png' ? 220 : 520), q = .72, out = '';
       for (let i = 0; i < 10; i++){
         const s = Math.min(1, w / Math.max(im.width, im.height));
         const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width*s)); c.height = Math.max(1, Math.round(im.height*s));
@@ -1780,7 +1780,7 @@ function dataOwner(u, g){
     tipe: [SINGKAT[u.jenis] || u.jenis || '', [u.merk, u.tonase ? n1(u.tonase) + 'T' : ''].filter(Boolean).join(' ')].filter(Boolean).join(' - ') || '-',
     equip: u.noSeri || '-', kontrak: u.noKontrak || '-', periode: tglOw(g.f) + ' s/d ' + tglOw(g.t),
     sub:sum('sub'), pen:sum('pen'), tot:sum('tot'), min, ot: sum('tot') - min,
-    ttd: [['In Charge', p.ttdInCharge || '', p.nama], ['Checked', u.ttdChecked || '', u.klien || ''], ['Approved', u.ttdApproved || '', u.klien || '']]};
+    ttd: [['In Charge', p.ttdInCharge || '', p.nama, ttdImg()], ['Checked', u.ttdChecked || '', u.klien || '', ''], ['Approved', u.ttdApproved || '', u.klien || '', '']]};
 }
 function ownerList(g){
   const U = units().filter(u => !VIEW.lapUnit || u.id === VIEW.lapUnit);
@@ -1791,13 +1791,19 @@ function pageOwner(){
   const U = units(), g = owRange();
   let h = `<div class="filters"><label>Unit<select onchange="VIEW.lapUnit=this.value;render()">${opts(U.map(u => [u.id, u.kode + ' · ' + (u.jenis||'')]), VIEW.lapUnit, 'Semua unit (satu lembar per unit)')}</select></label>
     <label>Dari<input type="date" value="${VIEW.lapFrom}" onchange="VIEW.lapFrom=this.value;render()"></label><label>Sampai<input type="date" value="${VIEW.lapTo}" onchange="VIEW.lapTo=this.value;render()"></label>
-    ${btn('Cetak / PDF', 'cetakOwner()', 'pri', 'print')}${btn('Unduh Excel (format owner)', 'unduhOwner()', '', 'dl')}</div>
-    <p class="mut" style="font-size:13px;margin:0 0 12px">Jam diambil dari menu <b>Jam pergerakan › Timesheet kru & HM</b> (blok Pagi / Siang / Malam, Penalty & Remarks). Client, Contract Number, Minimum Charge & nama Checked/Approved diisi di data <b>Unit crane</b>; nama In Charge di <b>Pengaturan › Profil</b>.</p>`;
+    ${btn('Cetak / PDF', 'cetakOwner()', 'pri', 'print')}${btn('Unduh Excel (format owner)', 'unduhOwner()', '', 'dl')}${lv('pengaturan') >= 2 ? btn('Atur tanda tangan', 'formTtd()', '', 'edit') : ''}</div>
+    <p class="mut" style="font-size:13px;margin:0 0 12px">Jam diambil dari menu <b>Jam pergerakan › Timesheet kru & HM</b> (blok Pagi / Siang / Malam, Penalty & Remarks). Client, Contract Number, Minimum Charge & nama <b>Checked / Approved</b> diisi di data <b>Unit crane › Ubah</b>; nama & foto tanda tangan + stempel <b>In Charge</b> lewat tombol <b>Atur tanda tangan</b> (Project Control).</p>`;
   if (g.err) return h + `<div class="panel empty">${esc(g.err)}</div>`;
   const D = ownerList(g);
   if (!D.length) return h + '<div class="panel empty">Belum ada timesheet unit pada periode ini.</div>';
   const kurang = D.filter(x => x.klien === '-' || x.kontrak === '-' || !x.min).map(x => x.u.kode);
   if (kurang.length) h += `<div class="alert" style="margin-bottom:12px">${ic('warn')}<span>Data client / contract number / minimum charge belum lengkap untuk: <b>${kurang.map(esc).join(', ')}</b>. Lengkapi di menu Unit crane › Ubah.</span></div>`;
+  const tk = [];
+  if (!P().ttdInCharge) tk.push('nama In Charge');
+  if (!ttdImg()) tk.push('foto tanda tangan + stempel In Charge');
+  const tu = D.filter(x => !x.u.ttdChecked || !x.u.ttdApproved).map(x => x.u.kode);
+  if (tu.length) tk.push('nama Checked / Approved untuk ' + tu.join(', ') + ' (Unit crane › Ubah)');
+  if (tk.length) h += `<div class="alert" style="margin-bottom:12px">${ic('warn')}<span>Bagian tanda tangan belum lengkap: <b>${tk.map(esc).join('; ')}</b>.${lv('pengaturan') >= 2 && (!P().ttdInCharge || !ttdImg()) ? ' Tekan <b>Atur tanda tangan</b>.' : ''}</span></div>`;
   return h + D.map(x => `<div class="panel" style="background:#fff;color:#111;overflow-x:auto;margin-bottom:14px"><div style="min-width:860px">${htmlOwner1(x)}</div></div>`).join('');
 }
 const hm = v => v ? esc(v) : '';
@@ -1810,7 +1816,7 @@ function htmlOwner1(x){
   return `<div style="page-break-after:always;font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#000">
     <div style="text-align:center;font-size:18px;font-weight:bold;margin:4px 0 12px">SUMMARY OF DAILY TIMESHEET</div>
     <div style="display:flex;gap:16px;align-items:flex-start;margin-bottom:10px"><table style="border-collapse:collapse;font-size:11px">${info.map(([l,v]) => `<tr><td style="padding:1px 8px 1px 0;white-space:nowrap">${l}</td><td style="padding:1px 0">: ${esc(v)}</td></tr>`).join('')}</table>
-    <div style="flex:1;text-align:center;font-weight:bold;font-size:13px">${esc(x.judul)}</div><div style="align-self:center;font-weight:bold">${esc(P().nama)}</div></div>
+    <div style="flex:1;text-align:center;font-weight:bold;font-size:13px">${esc(x.judul)}</div><div style="text-align:center;font-weight:bold;min-width:150px"><img src="${esc(logoUtama())}" alt="" style="max-height:78px;max-width:150px;display:block;margin:0 auto 4px">${esc(P().nama)}</div></div>
     <table style="width:100%;border-collapse:collapse;font-size:11px"><thead>
       <tr><th rowspan="2" style="${TH}">No</th><th rowspan="2" style="${TH}">Date</th><th colspan="10" style="${TH}">Actual Working Hours</th><th rowspan="2" style="${TH}">Penalty</th><th rowspan="2" style="${TH}">Total Working Hours</th><th rowspan="2" style="${TH};width:24%">Remarks</th></tr>
       <tr><th colspan="2" style="${TH}">Morning</th><th style="${TH}">Total</th><th colspan="2" style="${TH}">Afternoon</th><th style="${TH}">Total</th><th colspan="2" style="${TH}">Evening</th><th style="${TH}">Total</th><th style="${TH}">Sub-Total</th></tr></thead><tbody>
@@ -1820,7 +1826,7 @@ function htmlOwner1(x){
       <tr><td colspan="11" style="${B};font-weight:bold">TOTAL OVERTIME</td><td style="${B}"></td><td style="${B}"></td><td style="${B};font-weight:bold">${nn(x.ot)}</td><td style="${B}"></td></tr>
     </tbody></table>
     <table style="width:100%;border-collapse:collapse;margin-top:18px;font-size:11px;page-break-inside:avoid"><tr>${x.ttd.map(t => `<td style="${B};font-weight:bold;width:33%">${t[0]}</td>`).join('')}</tr>
-      <tr>${x.ttd.map(() => `<td style="${B};height:70px"></td>`).join('')}</tr><tr>${x.ttd.map(t => `<td style="${B};font-weight:bold">${esc(t[1]) || '&nbsp;'}</td>`).join('')}</tr><tr>${x.ttd.map(t => `<td style="${B}">${esc(t[2])}</td>`).join('')}</tr></table></div>`;
+      <tr>${x.ttd.map(t => `<td style="${B};height:84px;padding:2px">${t[3] ? `<img src="${esc(t[3])}" alt="Tanda tangan" style="max-height:80px;max-width:96%;display:block;margin:0 auto">` : ''}</td>`).join('')}</tr><tr>${x.ttd.map(t => `<td style="${B};font-weight:bold;text-decoration:underline">${esc(t[1]) || '&nbsp;'}</td>`).join('')}</tr><tr>${x.ttd.map(t => `<td style="${B}">${esc(t[2])}</td>`).join('')}</tr></table></div>`;
 }
 function cetakOwner(){
   const g = owRange(); if (g.err) return toast(g.err);
@@ -1835,7 +1841,7 @@ const XLSX = (() => {
   function zip(files){
     const enc = new TextEncoder(), out = [], cd = []; let off = 0;
     files.forEach(([name, text]) => {
-      const nm = enc.encode(name), d = enc.encode(text), c = crc(d);
+      const nm = enc.encode(name), d = typeof text === 'string' ? enc.encode(text) : text, c = crc(d);
       const h = new DataView(new ArrayBuffer(30));
       [[0,0x04034b50,4],[4,20,2],[6,0,2],[8,0,2],[10,0,2],[12,33,2],[14,c,4],[18,d.length,4],[22,d.length,4],[26,nm.length,2],[28,0,2]].forEach(([o,v,s]) => s === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
       const e = new DataView(new ArrayBuffer(46));
@@ -1859,7 +1865,7 @@ const XLSX = (() => {
 <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
 <cellXfs count="${XF.length}">${XF.map(([nf,fo,fi,bo,ha,wr]) => `<xf numFmtId="${nf}" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0"${nf?' applyNumberFormat="1"':''}${fo?' applyFont="1"':''}${fi?' applyFill="1"':''}${bo?' applyBorder="1"':''} applyAlignment="1"><alignment${ha?` horizontal="${ha}"`:''} vertical="center"${wr?' wrapText="1"':''}/></xf>`).join('')}</cellXfs>
 <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
-  function sheet(cells, merges, cols, heights){
+  function sheet(cells, merges, cols, heights, gambar){
     const rowsXml = Object.keys(cells).map(Number).sort((a,b) => a - b).map(r => `<row r="${r}"${heights[r] ? ` ht="${heights[r]}" customHeight="1"` : ''}>` + Object.keys(cells[r]).sort((a,b) => ci(a) - ci(b)).map(c => {
       const v = cells[r][c], ref = c + r, s = ` s="${v.s||0}"`;
       if (v.f) return `<c r="${ref}"${s}><f>${x(v.f)}</f><v>${Math.round((v.v||0) * 1e9) / 1e9}</v></c>`;
@@ -1871,16 +1877,42 @@ const XLSX = (() => {
 <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>
 <cols>${cols.map(([c,w]) => `<col min="${ci(c)}" max="${ci(c)}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rowsXml}</sheetData>
 <mergeCells count="${merges.length}">${merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>
-<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/>${gambar ? '<drawing r:id="rId1"/>' : ''}</worksheet>`;
   }
-  function book(sheets){ // [{name, xml}]
+  // gambar: [{src: dataURL, c, r (0-based), dx, dy, w, h (piksel)}]
+  const b64 = d => { const t = atob(d.split(',')[1] || ''), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
+  const E = 9525;
+  function drawing(imgs){
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+      imgs.map((g, i) => `<xdr:oneCellAnchor><xdr:from><xdr:col>${g.c}</xdr:col><xdr:colOff>${Math.round((g.dx||0)*E)}</xdr:colOff><xdr:row>${g.r}</xdr:row><xdr:rowOff>${Math.round((g.dy||0)*E)}</xdr:rowOff></xdr:from><xdr:ext cx="${Math.round(g.w*E)}" cy="${Math.round(g.h*E)}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${i+2}" name="Gambar ${i+1}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${i+1}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${Math.round(g.w*E)}" cy="${Math.round(g.h*E)}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`).join('') + '</xdr:wsDr>';
+  }
+  const REL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+  function book(sheets){ // [{name, xml, imgs}]
+    const media = [], extra = [];
+    let nImg = 0;
+    sheets.forEach((s, i) => {
+      const G = (s.imgs || []).filter(g => /^data:image\/(png|jpeg);base64,/.test(g.src || ''));
+      if (!G.length) return;
+      const n = i + 1;
+      extra.push([`xl/worksheets/_rels/sheet${n}.xml.rels`, REL + `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing${n}.xml"/></Relationships>`]);
+      extra.push([`xl/drawings/drawing${n}.xml`, drawing(G)]);
+      extra.push([`xl/drawings/_rels/drawing${n}.xml.rels`, REL + G.map((g, j) => {
+        const ext = g.src.startsWith('data:image/png') ? 'png' : 'jpeg', nm = `image${++nImg}.${ext}`;
+        media.push([`xl/media/${nm}`, b64(g.src)]);
+        return `<Relationship Id="rId${j+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${nm}"/>`;
+      }).join('') + '</Relationships>']);
+      s.drawingNo = n;
+    });
+    const ctImg = media.length ? '<Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>' : '';
+    const ctDr = sheets.filter(s => s.drawingNo).map(s => `<Override PartName="/xl/drawings/drawing${s.drawingNo}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('');
     const files = [
-      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${ctImg}${ctDr}<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s,i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
       ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
       ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s,i) => `<sheet name="${x(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
       ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i) => `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
       ['xl/styles.xml', styles]
-    ].concat(sheets.map((s,i) => [`xl/worksheets/sheet${i+1}.xml`, s.xml]));
+    ].concat(sheets.map((s,i) => [`xl/worksheets/sheet${i+1}.xml`, s.xml]), extra, media);
+    sheets.forEach(s => delete s.drawingNo);
     return zip(files);
   }
   return {sheet, book};
@@ -1932,17 +1964,43 @@ function xlOwner(o){
     fill(s1 + 6, a, b, 13); put(s1 + 6, a, {v:pt, s:13}); M.push(`${a}${s1+6}:${b}${s1+6}`);
   });
   const cols = [['A',3],['B',4.7],['C',11],['D',7.8],['E',1.5],['F',7.8],['G',8.2],['H',7.8],['I',1.5],['J',7.8],['K',8.2],['L',7.8],['M',1.7],['N',7.8],['O',8.2],['P',9.2],['Q',8.5],['R',11.2],['S',36.5]];
-  return XLSX.sheet(C, M, cols, {15:20, 16:20});
+  const H = {15:20, 16:20}; for (let r = s1 + 1; r <= s1 + 4; r++) H[r] = 18;
+  const px = c => Math.round(cols.find(k => k[0] === c)[1] * 7 + 5);
+  const imgs = [];
+  const muat = (src, dim, maxW, maxH) => { if (!src || !dim) return null; const k = Math.min(maxW / dim.w, maxH / dim.h, 2); return {src, w:Math.round(dim.w * k), h:Math.round(dim.h * k)}; };
+  const lg = muat(o.logo, o.logoDim, px('R') + px('S') - 20, 110);
+  if (lg) imgs.push(Object.assign(lg, {c:17, r:1, dx:Math.max(0, Math.round((px('R') + px('S') - lg.w) / 2)), dy:4}));
+  const lebarIC = ['D','E','F','G','H','I'].reduce((a,c) => a + px(c), 0);
+  const tg = muat(o.ttd[0][3], o.ttdDim, lebarIC - 8, 4 * 24 - 6);
+  if (tg) imgs.push(Object.assign(tg, {c:3, r:s1, dx:Math.max(0, Math.round((lebarIC - tg.w) / 2)), dy:3}));
+  return {xml:XLSX.sheet(C, M, cols, H, imgs.length > 0), imgs};
+}
+const ukuranGambar = src => new Promise(res => { if (!src) return res(null); const im = new Image(); im.onload = () => res({w:im.naturalWidth || 1, h:im.naturalHeight || 1}); im.onerror = () => res(null); im.src = src; });
+const ttdImg = () => getSet('ttd', {}).img || '';
+function formTtd(){
+  if (lv('pengaturan') < 2) return toast('Hanya Project Control yang bisa mengatur tanda tangan.');
+  openForm({title:'Tanda tangan rekap timesheet owner', val:{ttdInCharge:P().ttdInCharge || '', img:ttdImg()}, logoMode:true, imgW:420,
+    note:'Bagian <b>In Charge</b> (pihak ' + esc(P().nama) + '). Foto tanda tangan + stempel akan tampil di layar, cetak / PDF dan Excel. Tips: tanda tangan & stempel di kertas putih polos, foto dari dekat, lalu potong (crop) seperlunya. Nama <b>Checked / Approved</b> (pihak client) diisi per unit di menu <b>Unit crane › Ubah</b> — mereka tanda tangan basah di kertas.',
+    fields:[{k:'ttdInCharge',label:'Nama penanggung jawab (In Charge)',full:true,ph:'nama lengkap sesuai tanda tangan'},
+      {k:'img',label:'Foto tanda tangan + stempel In Charge (opsional)',type:'photo'}],
+    onSave: v => {
+      putSet('profil', Object.assign({}, getSet('profil', {}), {ttdInCharge:v.ttdInCharge || ''}));
+      putSet('ttd', {img:v.img || '', diubah:new Date().toISOString(), oleh:SES ? SES.nama || '' : ''});
+      toast('Tanda tangan tersimpan');
+    }});
 }
 function unduhOwner(){
   const g = owRange(); if (g.err) return toast(g.err);
   const D = ownerList(g); if (!D.length) return toast('Belum ada timesheet unit pada periode ini.');
   const used = new Set();
-  const sheets = D.map(o => { let nm = (o.u.kode + ' ' + (SINGKAT[o.u.jenis] || '') + (o.u.tonase ? ' ' + n1(o.u.tonase) + 'T' : '')).replace(/[\[\]:*?\/\\]/g, '-').trim().slice(0, 31) || 'Unit'; let k = nm, i = 2; while (used.has(k.toLowerCase())) k = nm.slice(0, 28) + ' ' + i++; used.add(k.toLowerCase()); return {name:k, xml:xlOwner(o)}; });
+  const logo = logoUtama(), tImg = ttdImg();
+  Promise.all([ukuranGambar(logo), ukuranGambar(tImg)]).then(([logoDim, ttdDim]) => {
+  const sheets = D.map(o => { let nm = (o.u.kode + ' ' + (SINGKAT[o.u.jenis] || '') + (o.u.tonase ? ' ' + n1(o.u.tonase) + 'T' : '')).replace(/[\[\]:*?\/\\]/g, '-').trim().slice(0, 31) || 'Unit'; let k = nm, i = 2; while (used.has(k.toLowerCase())) k = nm.slice(0, 28) + ' ' + i++; used.add(k.toLowerCase()); const r = xlOwner(Object.assign({logo, logoDim, ttdDim}, o)); return {name:k, xml:r.xml, imgs:r.imgs}; });
   const a = document.createElement('a'); a.href = URL.createObjectURL(XLSX.book(sheets));
   a.download = `Rekap_Timesheet_Crane_${g.f}_${g.t}${VIEW.lapUnit ? '_' + unitKode(VIEW.lapUnit) : ''}.xlsx`;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800);
   toast('File Excel diunduh (' + sheets.length + ' lembar)');
+  });
 }
 </script>
 <script>
@@ -2352,13 +2410,14 @@ const CARA = {
   laporan: ['Cara memakai Laporan & cetak', [
     '<b>Laporan harian</b>: pilih tanggal → <b>Cetak / PDF</b> (ringkasan unit, kru, HM, pergerakan, absensi, HSE).',
     '<b>Rekap pemakaian unit</b>: pilih dari–sampai → jam operasi, HM, angkatan, BBM per unit dan daftar pergantian kru. Bisa cetak atau unduh Excel (CSV).',
-    '<b>Rekap timesheet owner</b>: format Excel persis dari owner (satu lembar per unit, dengan rumus & tanda tangan). Pilih periode & unit → <b>Unduh Excel</b>.',
+    '<b>Rekap timesheet owner</b>: format Excel persis dari owner (satu lembar per unit, dengan rumus, logo & tanda tangan). Pilih periode & unit → <b>Unduh Excel</b>.',
+    '<b>Tanda tangan rekap owner</b>: nama & foto ttd + stempel <b>In Charge</b> diatur Project Control lewat tombol <b>Atur tanda tangan</b>; nama <b>Checked / Approved</b> (client) diisi di <b>Unit crane › Ubah</b>.',
     '<b>Rekap absensi & lembur</b>: pilih bulan → cetak atau unduh.',
     '<b>Rekap BBM / fuel</b>: pilih periode & unit → ringkasan per unit, pemakaian harian dan rincian pengisian → cetak atau <b>Unduh Excel</b>.',
     '<b>Rekap biaya penggantian</b>: pilih no. klaim (untuk surat klaim) atau periode / pemilik / status → cetak atau <b>Unduh Excel</b>.'
   ], ['Untuk menyimpan PDF: tekan Cetak / PDF lalu pilih <b>Simpan sebagai PDF</b> di jendela cetak.'], 'Semua sesuai hak akses'],
   pengaturan: ['Cara memakai Pengaturan', [
-    '<b>Profil proyek</b>: nama perusahaan, proyek, jam kerja, harga catering, nama penanggung jawab rekap owner, logo.',
+    '<b>Profil proyek</b>: nama perusahaan, proyek, jam kerja, harga catering, logo. Tombol <b>Atur tanda tangan</b>: nama & foto ttd + stempel In Charge untuk rekap timesheet owner.',
     '<b>Daftar pilihan</b>: ubah isi pilihan (area, jenis crane, aktivitas, jabatan, kategori biaya penggantian, sumber BBM) — satu baris satu pilihan.',
     '<b>Pengguna & PIN</b>: tambah pengguna, atur peran & PIN. Tekan <b>Lihat</b> untuk melihat PIN yang diganti pengguna sendiri; tekan <b>Blokir</b> untuk menutup akses pengguna bermasalah (<b>Buka blokir</b> untuk mengaktifkan lagi).',
     '<b>Hak akses</b>: atur menu apa yang boleh dilihat / diisi / dihapus setiap peran.',
@@ -2405,7 +2464,8 @@ PAGES.pengaturan = () => {
       <span class="mut" style="font-size:12px;margin-top:8px">Proyek</span><span>${esc(p.proyek)}</span><span class="mut">${esc(p.sub)}</span>
       <span class="mut" style="font-size:13px;margin-top:8px">Jam kerja ${esc(p.jamMasuk)}–${esc(p.jamPulang)} · makan malam bila lembur ≥ ${n1(p.minLemburMakan)} jam · catering ${p.hargaCatering ? rp(p.hargaCatering) + '/porsi' : 'harga belum diisi'}</span>
       ${p.mitra === 'Tidak' ? '' : `<div style="margin-top:8px">${mitraStrip()}</div>`}
-      <div style="margin-top:10px">${btn('Ubah profil', 'formProfil()', 'pri', 'edit')}</div></div></section>`;
+      <span class="mut" style="font-size:13px;margin-top:8px">Tanda tangan rekap owner (In Charge): ${p.ttdInCharge ? '<b>' + esc(p.ttdInCharge) + '</b>' : 'nama belum diisi'} · ${ttdImg() ? 'foto ttd + stempel sudah ada' : 'foto ttd + stempel belum ada'}</span>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">${btn('Ubah profil', 'formProfil()', 'pri', 'edit')}${btn('Atur tanda tangan', 'formTtd()', '', 'edit')}</div></div></section>`;
   } else if (tab === 'pilihan'){
     const L = [['areas','Area kerja'],['jenis','Jenis crane'],['aktivitas','Aktivitas pergerakan'],['jabatan','Jabatan tenaga kerja'],['jenisTools','Jenis tools & rigging'],['katGanti','Kategori biaya penggantian'],['sumberBbm','Sumber BBM']];
     h += `<section class="panel"><p class="mut" style="margin:0 0 14px">Satu baris = satu pilihan. Mengubah nama pilihan tidak mengubah data yang sudah tersimpan.</p><div class="fgrid">${L.map(([k,l]) => `<label class="f">${l}<textarea data-list="${k}" rows="7">${esc((p[k]||[]).join('\n'))}</textarea></label>`).join('')}</div>
@@ -2584,7 +2644,7 @@ function contohLanjutan(d0, d1, U, K, m){
     save('ABS', m({id:absId(d, k.id), tanggal:d, kru:k.id, kode, masuk, pulang, lembur, ket}), true);
   }));
   rows('TS').filter(t => t.contoh).forEach(t => { const b = {shift:t.shift}; blokBawaan(b); if (t.tanggal === d0 && nowHM() < (b.soreSelesai || '')) { b.soreMulai = b.soreSelesai = ''; } save('TS', Object.assign({id:t.id}, b), true); });
-  rows('UNIT').filter(u => u.contoh).forEach(u => save('UNIT', {id:u.id, klien:'PT Klien Contoh', noKontrak:'PO-CONTOH-001', lokasiKlien:'Bontang', minCharge:200}, true));
+  rows('UNIT').filter(u => u.contoh).forEach(u => save('UNIT', {id:u.id, klien:'PT Klien Contoh', noKontrak:'PO-CONTOH-001', lokasiKlien:'Bontang', minCharge:200, ttdChecked:'Pemeriksa Klien Contoh', ttdApproved:'Penyetuju Klien Contoh'}, true));
   save('CAT', m({id:'cat-' + d1, tanggal:d1, vendor:'Catering lokal Bontang', harga:35000, tambahan:2, alasan:'2 pengawas klien ikut makan', status:'Disetujui', disetujui:'Finance'}), true);
   save('CAT', m({id:'cat-' + d0, tanggal:d0, vendor:'Catering lokal Bontang', harga:35000, tambahan:1, alasan:'Tamu dari vendor crane', status:'Menunggu persetujuan'}), true);
   const T = [['WR-01','Wire rope sling','Wire rope sling','Ø22 mm × 8 m',6.3,4,'pcs'],['WS-01','Webbing sling 5 t','Webbing sling','100 mm × 6 m',5,6,'pcs'],['SH-01','Shackle 8,5 t','Shackle','7/8"',8.5,10,'pcs'],['SB-01','Spreader bar 10 t','Spreader bar / lifting beam','6 m',10,1,'unit'],['CB-01','Chain block 5 t','Chain block / lever hoist','lift 3 m',5,2,'unit'],['TL-01','Tag line','Tag line','Ø16 mm × 20 m',0,6,'roll'],['LC-01','Load cell 25 t','Load cell','digital',25,1,'unit'],['OP-01','Outrigger pad','Outrigger pad','1,2 × 1,2 m',0,8,'pcs']];
