@@ -338,7 +338,7 @@ body.noscroll{overflow:hidden}
     <div class="keypad" id="keypad"></div>
     <div class="lg-msg" id="lgMsg" role="status">Masukkan 6 digit PIN</div>
     <div class="lg-foot">
-      <span>Lupa PIN? Hubungi Project Control</span>
+      <span>Lupa PIN? Hubungi Project Control · <a href="#" onclick="formSambung();return false" style="color:inherit;text-decoration:underline">Sambungkan server</a></span>
       <span style="display:inline-flex;align-items:center;gap:6px"><i class="dot" id="lgDot"></i><span id="lgSync">Lokal</span></span>
     </div>
   </section>
@@ -380,7 +380,7 @@ body.noscroll{overflow:hidden}
 const CONFIG = {
   SYNC_URL: '',
   TOKEN: '',
-  VERSION: '1.4.1'
+  VERSION: '1.4.2'
 };
 
 const STORE_KEY = 'crane_control_v1';
@@ -391,7 +391,13 @@ const BOOLS = ['deleted','aktif','contoh','pinDefault'];
 const WITA = 8*3600e3;
 const OLD = '2000-01-01T00:00:00.000Z';
 
-const ROLES = {pc:'Project Control',admin:'Admin Project',sm:'Site Manager',hse:'Safety Officer',finance:'Finance',direktur:'Direktur'};
+const ROLES_BASE = {pc:'Project Control',admin:'Admin Project',sm:'Site Manager',hse:'Safety Officer',finance:'Finance',direktur:'Direktur'};
+// Peran = kelompok hak akses. Nama peran bawaan bisa diganti & peran baru bisa ditambah (Pengaturan › Hak akses) — tersimpan di SET 'peran'.
+function peranSet(){ const r = (typeof DB !== 'undefined' && DB.SET) ? DB.SET.find(x => x.id === 'peran' && !x.deleted) : null; const d = r && r.data ? r.data : {}; return {label: Object.assign({}, d.label || {}), custom: Object.assign({}, d.custom || {})}; }
+function rolesNow(){ const S_ = peranSet(), o = {}; Object.keys(ROLES_BASE).forEach(k => o[k] = (S_.label[k] || '').trim() || ROLES_BASE[k]); Object.entries(S_.custom).forEach(([k, v]) => { if (v && v.nama) o[k] = v.nama; }); return o; }
+const ROLES = new Proxy({}, { get: (t, k) => rolesNow()[k], has: (t, k) => k in rolesNow(), ownKeys: () => Reflect.ownKeys(rolesNow()), getOwnPropertyDescriptor: (t, k) => { const o = rolesNow(); return k in o ? {value: o[k], enumerable: true, configurable: true, writable: true} : undefined; } });
+// peran tambahan mewarisi izin khusus (upah, persetujuan catering) dari peran dasarnya
+const peranDasar = p => ROLES_BASE[p] ? p : ((peranSet().custom[p] || {}).dasar || '');
 const MENUS = [
   ['panduan','Panduan / Cara input'],['beranda','Beranda'],['unit','Unit crane'],['kru','Tenaga kerja'],['absensi','Absensi, lembur & catering'],['gerak','Jam pergerakan'],
   ['bbm','BBM / fuel'],['tools','Tools & rigging'],['hse','HSE'],['petty','Biaya penggantian'],['laporan','Laporan & cetak'],['pengaturan','Pengaturan']
@@ -652,7 +658,7 @@ async function tryLogin(){
   enterApp();
 }
 document.addEventListener('keydown', e => {
-  if (!$('#login').classList.contains('hidden')){
+  if (!$('#login').classList.contains('hidden') && !MODAL){
     if (/^[0-9]$/.test(e.key)) pinKey(e.key); else if (e.key === 'Backspace') pinKey('B'); else if (e.key === 'Escape') pinKey('C');
   } else if (MODAL && e.key === 'Escape') closeForm();
 });
@@ -681,6 +687,7 @@ function render(src){
   if (!SES) return;
   const me = byId('USER', SES.id);
   if (!me || me.deleted || me.aktif === false){ if (MODAL) closeForm(); logout(); toast('Akun Anda diblokir atau dihapus oleh Project Control.', 5000); return; }
+  if (me.peran && me.peran !== SES.peran){ SES.peran = me.peran; SES.nama = me.nama; localStorage.setItem(SES_KEY, JSON.stringify(SES)); if (lv(PAGE) < 1) PAGE = MENUS.map(m => m[0]).find(m => lv(m) >= 1) || 'panduan'; }
   if (MODAL || (src === 'auto' && absDirty())){ PENDING = true; return; }
   PENDING = false;
   if (lv(PAGE) < 1){ $('#main').innerHTML = '<div class="panel empty">Anda tidak punya akses ke menu ini.</div>'; paintShell(); return; }
@@ -745,7 +752,7 @@ function field(f, val){
       <button type="button" class="btn sm ${v?'':'hidden'}" id="pr_${f.k}" onclick="formPhotoClear('${f.k}')">Hapus foto</button></div>${hint}</div>`;
     case 'checklist': return `<div class="${cls} full">${lab}<div class="chk">${f.items.map((it, i) => `<label><span>${esc(it)}</span><select data-k="c_${i}" aria-label="${esc(it)}">${opts(['OK','Tidak OK','N/A'], (val && val[it]) || 'OK', false)}</select></label>`).join('')}</div></div>`;
     case 'info': return `<div class="${cls} full"><div class="alert info">${ic('info')}<span>${f.html}</span></div></div>`;
-    default: return `<label class="${cls}" for="${id}">${lab}<input id="${id}" data-k="${f.k}" type="${f.type||'text'}" value="${esc(v)}" ${f.type==='number'?'step="any" inputmode="decimal"':''} ${f.type==='tel'?'inputmode="tel"':''} placeholder="${esc(f.ph||'')}" ${f.max?`maxlength="${f.max}"`:''}>${hint}</label>`;
+    default: return `<label class="${cls}" for="${id}">${lab}<input id="${id}" data-k="${f.k}" type="${f.type||'text'}" value="${esc(v)}" ${f.type==='number'?'step="any" inputmode="decimal"':''} ${f.type==='tel'?'inputmode="tel"':''} placeholder="${esc(f.ph||'')}" ${f.max?`maxlength="${f.max}"`:''} ${f.list?`list="dl_${f.k}" autocomplete="off"`:''}>${f.list?`<datalist id="dl_${f.k}">${f.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`:''}${hint}</label>`;
   }
 }
 function openForm(o){
@@ -1300,8 +1307,8 @@ const csvRekap = () => csv(`Rekap_Crane_${VIEW.lapFrom}_${VIEW.lapTo}.csv`, ['Un
 const MITRA = [['kie','PT Kaltim Industrial Estate'],['muco','PT Mucoindo Prakasa'],['mpj','PT Mega Perkasa Jaya'],['aen','PT Avindo Energi Nusantara']];
 const logoUtama = () => P().logo || LOGO.aen;
 const mitraStrip = () => `<div class="mitra"><small>Mitra proyek</small>${MITRA.map(([k,n],i) => `${i ? '<i></i>' : ''}<img src="${LOGO[k]}" alt="${n}" title="${n}">`).join('')}</div>`;
-const canUpah = () => ['pc','finance','direktur'].includes(SES && SES.peran);
-const canEditUpah = () => ['pc','finance'].includes(SES && SES.peran);
+const canUpah = () => ['pc','finance','direktur'].includes(SES && peranDasar(SES.peran));
+const canEditUpah = () => ['pc','finance'].includes(SES && peranDasar(SES.peran));
 
 /* ================= ABSENSI, LEMBUR & CATERING ================= */
 const KODE = [['H','H · Hadir'],['H½','H½ · Setengah hari'],['I','I · Izin'],['S','S · Sakit'],['A','A · Alpa'],['OFF','OFF · Libur']];
@@ -1350,7 +1357,7 @@ function absHarian(l){
 
   // catering
   const c = porsi(d), cat = c.c || {};
-  const fin = ['pc','finance'].includes(SES.peran);
+  const fin = ['pc','finance'].includes(peranDasar(SES.peran));
   h += `<section class="panel"><div class="ph-head"><h2 class="h2">Catering makan · ${tgl(d)}</h2><div style="display:flex;gap:8px;flex-wrap:wrap">
       ${l >= 2 ? btn('Atur catering', 'formCatering()', 'sm', 'edit') : ''}
       ${fin && c.tunggu ? btn('Setujui tambahan ' + c.tunggu + ' porsi', 'catSetujui()', 'sm pri', 'ok') : ''}
@@ -1415,7 +1422,7 @@ function formCatering(){
     fields:[{k:'vendor',label:'Vendor catering'},{k:'harga',label:'Harga per porsi (Rp)',type:'number'},
       {k:'tambahan',label:'Tambahan porsi',type:'number'},{k:'alasan',label:'Alasan tambahan',ph:'mis. 2 pengawas klien ikut makan'},{k:'catatan',label:'Catatan',type:'textarea',full:true}],
     onSave: v => {
-      const fin = ['pc','finance'].includes(SES.peran), old = c && !c.deleted ? c : {};
+      const fin = ['pc','finance'].includes(peranDasar(SES.peran)), old = c && !c.deleted ? c : {};
       v.tambahan = Number(v.tambahan) || 0;
       if (v.tambahan && !v.alasan) return 'Tulis alasan tambahan porsi.';
       let status = old.status || '';
@@ -1735,7 +1742,7 @@ function berandaAlerts(d){
     const late = rows('PINJAM').filter(lewatTenggat); if (late.length) al.push(['warn', `Tools lewat tenggat kembali: ${late.map(x => { const t = byId('TOOLS', x.tool) || {}; return `<b>${esc(t.kode||'')}</b> (${esc(kruNama(x.peminjam)||'')})`; }).join(', ')}.`]);
     const ins = rows('TOOLS').filter(t => inspInfo(t).bad); if (ins.length) al.push(['warn', `Jadwal inspeksi tools sudah lewat: ${ins.map(t => esc(t.kode)).join(', ')}.`]);
   }
-  if (['pc','finance'].includes(SES.peran)){ const c = porsi(d); if (c.tunggu) al.push(['info', `Tambahan ${c.tunggu} porsi catering hari ini menunggu persetujuan Finance (menu Absensi).`]); }
+  if (['pc','finance'].includes(peranDasar(SES.peran))){ const c = porsi(d); if (c.tunggu) al.push(['info', `Tambahan ${c.tunggu} porsi catering hari ini menunggu persetujuan Finance (menu Absensi).`]); }
   return al;
 }
 </script>
@@ -2481,11 +2488,17 @@ PAGES.pengaturan = () => {
         <td class="act"><button class="btn sm" onclick="formUser('${u.id}')">${ic('edit',16)}Ubah</button>${u.id === SES.id ? '' : u.aktif === false ? ` <button class="btn sm" onclick="blokirUser('${u.id}',false)">Buka blokir</button>` : ` <button class="btn sm dgr" onclick="blokirUser('${u.id}',true)">Blokir</button>`}</td></tr>`).join('')}
     </tbody></table></div></section>`;
   } else if (tab === 'akses'){
-    const m = getSet('akses', {matrix:{}}).matrix || {};
-    const R = Object.keys(ROLES).filter(r => r !== 'pc');
-    h += `<section class="panel"><p class="mut" style="margin:0 0 14px">Project Control selalu punya akses penuh. Menu Pengaturan hanya untuk Project Control. “Input & ubah” boleh menambah dan mengubah; “Penuh” juga boleh menghapus.</p>
-      <div class="tbwrap"><table class="mtx" style="min-width:640px"><thead><tr><th>Menu</th>${R.map(r => `<th>${ROLES[r]}</th>`).join('')}</tr></thead><tbody>
-      ${MENUS.filter(x => x[0] !== 'pengaturan' && x[0] !== 'panduan').map(([k,l]) => `<tr><td>${l}</td>${R.map(r => { const v = (m[r] && m[r][k] !== undefined) ? m[r][k] : DEF_AKSES[r][k]; return `<td><select data-akses="${r}|${k}" aria-label="${l} untuk ${ROLES[r]}">${LEVELS.map((t,i) => `<option value="${i}" ${+v===i?'selected':''}>${t}</option>`).join('')}</select></td>`; }).join('')}</tr>`).join('')}
+    const m = getSet('akses', {matrix:{}}).matrix || {}, PS = peranSet(), RN = rolesNow();
+    const R = Object.keys(RN).filter(r => r !== 'pc');
+    const nU = r => rows('USER').filter(u => u.peran === r && u.aktif !== false).length;
+    h += `<section class="panel"><div class="ph-head"><h2 class="h2">Daftar peran</h2>${btn('Tambah peran', 'formPeran()', 'pri', 'plus')}</div>
+      <p class="mut" style="margin:0 0 12px">Peran adalah kelompok hak akses. Ganti namanya sesuai jabatan di proyek (mis. "Supervisor Crane"), atau tambah peran baru (mis. Operator, Rigger, Mekanik) yang menyalin hak akses peran lain. Jabatan tiap orang tetap diisi di Pengguna & PIN.</p>
+      <div class="tbwrap"><table class="tb" style="min-width:640px"><thead><tr><th>Nama peran</th><th>Jenis</th><th>Pengguna aktif</th><th></th></tr></thead><tbody>
+      ${Object.keys(RN).map(r => `<tr><td><input data-pnama="${r}" value="${esc(RN[r])}" style="min-width:200px" aria-label="Nama peran"></td><td class="mut" style="font-size:13px">${ROLES_BASE[r] ? 'Bawaan' + (r === 'pc' ? ' · akses penuh' : '') + (RN[r] !== ROLES_BASE[r] ? ' (asal: ' + esc(ROLES_BASE[r]) + ')' : '') : 'Tambahan · izin upah & catering mengikuti ' + esc(RN[(PS.custom[r] || {}).dasar] || '—')}</td><td>${nU(r)}</td><td class="act">${ROLES_BASE[r] ? '' : `<button class="btn sm dgr" onclick="hapusPeran('${r}')">${ic('del',16)}Hapus</button>`}</td></tr>`).join('')}
+      </tbody></table></div><div class="mfoot"><span style="flex:1"></span>${btn('Simpan nama peran', 'simpanNamaPeran()', 'pri')}</div></section>`;
+    h += `<section class="panel"><div class="ph-head"><h2 class="h2">Hak akses per menu</h2></div><p class="mut" style="margin:0 0 14px">Project Control selalu punya akses penuh. Menu Pengaturan hanya untuk Project Control. “Input & ubah” boleh menambah dan mengubah; “Penuh” juga boleh menghapus.</p>
+      <div class="tbwrap"><table class="mtx" style="min-width:${Math.max(640, 150 * R.length)}px"><thead><tr><th>Menu</th>${R.map(r => `<th>${esc(RN[r])}</th>`).join('')}</tr></thead><tbody>
+      ${MENUS.filter(x => x[0] !== 'pengaturan' && x[0] !== 'panduan').map(([k,l]) => `<tr><td>${l}</td>${R.map(r => { const v = (m[r] && m[r][k] !== undefined) ? m[r][k] : ((DEF_AKSES[r] || {})[k] || 0); return `<td><select data-akses="${r}|${k}" aria-label="${l} untuk ${esc(RN[r])}">${LEVELS.map((t,i) => `<option value="${i}" ${+v===i?'selected':''}>${t}</option>`).join('')}</select></td>`; }).join('')}</tr>`).join('')}
       </tbody></table></div><div class="mfoot">${btn('Kembalikan ke bawaan', 'resetAkses()')}<span style="flex:1"></span>${btn('Simpan hak akses', 'simpanAkses()', 'pri')}</div></section>`;
   } else {
     const contoh = TABLES.some(t => DB[t].some(r => r.contoh && !r.deleted));
@@ -2494,6 +2507,14 @@ PAGES.pengaturan = () => {
       <label class="f">Token<input id="sTok" value="${esc(META.token || CONFIG.TOKEN)}" placeholder="sama dengan TOKEN di Code.gs"></label>
       <div class="f"><span>Terakhir sinkron</span><b class="mono" style="padding-top:10px">${META.lastSync ? esc(new Date(new Date(META.lastSync).getTime() + WITA).toISOString().slice(0,16).replace('T',' ')) + ' WITA' : 'belum pernah'}</b></div></div>
       <div class="mfoot">${btn('Simpan & tes koneksi', 'simpanSync()', 'pri')}${btn('Sinkron sekarang', 'sync(true)', '', 'sync')}${btn('Kirim ulang semua data', 'kirimUlang()')}</div></section>
+    <section class="panel"><div class="ph-head"><h2 class="h2">Tautan untuk HP & perangkat baru</h2></div>
+      ${syncUrl() ? `<p class="mut" style="margin:0 0 10px">Kirim tautan ini ke tim lewat WhatsApp pribadi. Saat dibuka, HP langsung tersambung ke server dan mengambil data pengguna — tinggal masuk dengan PIN masing-masing. Tautan berisi token server, jadi jangan disebar ke luar tim.</p>
+      <div class="fgrid"><label class="f full">Tautan setup<input id="setupLink" readonly value="${esc(linkSetup())}" onclick="this.select()"></label></div>
+      <div class="mfoot" style="margin-top:6px">${btn('Salin tautan', 'salinSetup()', 'pri')}${btn('Kirim lewat WhatsApp', 'waSetup()')}${btn('Tampilkan QR code', 'qrSetup()')}</div>
+      <div id="qrBox" style="margin-top:10px"></div>
+      <p class="mut" style="font-size:13px;margin:10px 0 0">Pasang di HP: buka tautan di Chrome (Android) atau Safari (iPhone) → menu ⋮ / Bagikan → <b>Tambahkan ke layar utama / Instal aplikasi</b>. Di iPhone, bila ikon di layar utama belum tersambung, buka aplikasinya, tekan <b>Sambungkan server</b> di bawah layar PIN, lalu tempel tautan ini.</p>`
+      : `<div class="alert warn">${ic('info')}<span>Isi dan simpan alamat Web App & token di atas dulu — setelah itu tautan untuk HP muncul di sini.</span></div>`}</section>
+
     <section class="panel"><div class="ph-head"><h2 class="h2">Cadangan data</h2></div><p class="mut" style="margin:0 0 12px">Cadangan berisi seluruh data di perangkat ini (termasuk foto). Simpan berkala di laptop / Google Drive.</p>
       <div class="mfoot" style="margin-top:0">${btn('Unduh cadangan (.json)', 'unduhCadangan()', '', 'dl')}<label class="btn">Pulihkan dari cadangan<input type="file" accept=".json,application/json" class="sr" onchange="pulihkan(this)"></label></div></section>
     <section class="panel"><div class="ph-head"><h2 class="h2">Data contoh</h2></div><p class="mut" style="margin:0 0 12px">Untuk mencoba aplikasi: 4 unit crane, kru, pergerakan hari ini & kemarin, BBM, biaya penggantian dan pergantian kru. Semua ditandai sebagai contoh dan bisa dihapus sekaligus.</p>
@@ -2526,8 +2547,8 @@ function formUser(id){
   const self = id === SES.id;
   openForm({title: id ? 'Ubah pengguna' : 'Tambah pengguna', val:Object.assign({}, u, {aktif: u.aktif === false ? 'Diblokir' : 'Aktif'}),
     note: id ? 'Kosongkan PIN baru kalau PIN tidak diganti.' : '',
-    fields:[{k:'nama',label:'Nama',req:true},{k:'jabatan',label:'Jabatan',ph:'mis. Admin Project'},
-      {k:'peran',label:'Peran aplikasi (menentukan hak akses)',type:'select',req:true,options:Object.entries(ROLES)},{k:'aktif',label:'Status',type:'select',req:true,options:['Aktif','Diblokir']},
+    fields:[{k:'nama',label:'Nama',req:true},{k:'jabatan',label:'Jabatan',ph:'ketik atau pilih, mis. Supervisor Crane',list:[...new Set((P().jabatan || []).concat(Object.values(rolesNow())))]},
+      {k:'peran',label:'Peran aplikasi (menentukan hak akses)',type:'select',req:true,options:Object.entries(rolesNow()),hint:'Peran = kelompok hak akses. Nama peran bisa diganti atau ditambah (mis. Supervisor Crane, Operator, Rigger) di Pengaturan › Hak akses.'},{k:'aktif',label:'Status',type:'select',req:true,options:['Aktif','Diblokir']},
       {k:'pin',label: id ? 'PIN baru (6 angka)' : 'PIN (6 angka)',req:!id,type:'password',ph:'••••••',max:6},{k:'pin2',label:'Ulangi PIN',type:'password',ph:'••••••',max:6}],
     onSave: v => {
       if (self && v.peran !== 'pc') return 'Anda tidak bisa menurunkan peran akun sendiri.';
@@ -2552,7 +2573,72 @@ function simpanAkses(){
   document.querySelectorAll('[data-akses]').forEach(s => { const [r,k] = s.dataset.akses.split('|'); (m[r] = m[r] || {})[k] = +s.value; });
   putSet('akses', {matrix:m}); toast('Hak akses tersimpan');
 }
-function resetAkses(){ if (!confirm('Kembalikan hak akses ke bawaan?')) return; putSet('akses', {matrix:{}}); render(); }
+function resetAkses(){ if (!confirm('Kembalikan hak akses ke bawaan? Peran tambahan menjadi tanpa akses sampai diatur lagi.')) return; putSet('akses', {matrix:{}}); render(); }
+function simpanPeranSet(d){ putSet('peran', {label: d.label, custom: d.custom}); }
+function simpanNamaPeran(){
+  const d = peranSet(), dipakai = {};
+  for (const el of document.querySelectorAll('[data-pnama]')){
+    const r = el.dataset.pnama, v = el.value.trim();
+    if (!v) return toast('Nama peran tidak boleh kosong');
+    if (dipakai[v.toLowerCase()]) return toast('Nama peran "' + v + '" dipakai dua kali');
+    dipakai[v.toLowerCase()] = 1;
+    if (ROLES_BASE[r]) { if (v === ROLES_BASE[r]) delete d.label[r]; else d.label[r] = v; }
+    else d.custom[r] = Object.assign({}, d.custom[r], {nama: v});
+  }
+  simpanPeranSet(d); toast('Nama peran tersimpan'); render();
+}
+function formPeran(){
+  const RN = rolesNow(), dasar = Object.keys(ROLES_BASE).filter(r => r !== 'pc');
+  openForm({title:'Tambah peran', note:'Peran baru menyalin hak akses menu dari peran yang dipilih; setelah itu bisa diatur sendiri di tabel Hak akses per menu.',
+    fields:[{k:'nama',label:'Nama peran',req:true,ph:'mis. Supervisor Crane / Operator / Rigger',list:[...new Set(P().jabatan || [])]},
+      {k:'salin',label:'Salin hak akses menu dari',type:'select',req:true,options:Object.keys(RN).filter(r => r !== 'pc').map(r => [r, RN[r]])},
+      {k:'dasar',label:'Izin lihat upah & setujui catering mengikuti',type:'select',req:true,options:dasar.map(r => [r, RN[r]]),hint:'Pilih Finance / Direktur hanya bila peran ini boleh melihat upah.'}],
+    val:{salin:'admin', dasar:'admin'},
+    onSave: v => {
+      const nm = String(v.nama || '').trim(), d = peranSet();
+      if (!nm) return 'Isi nama peran.';
+      if (Object.values(rolesNow()).some(x => x.toLowerCase() === nm.toLowerCase())) return 'Nama peran sudah ada.';
+      const kode = 'r' + Date.now().toString(36);
+      d.custom[kode] = {nama: nm, dasar: ROLES_BASE[v.dasar] ? v.dasar : 'admin'};
+      simpanPeranSet(d);
+      const a = getSet('akses', {matrix:{}}), mx = Object.assign({}, a.matrix || {}), src = mx[v.salin] || {}, row = {};
+      MENUS.forEach(([k]) => { if (k !== 'pengaturan' && k !== 'panduan') row[k] = src[k] !== undefined ? +src[k] : +((DEF_AKSES[v.salin] || {})[k] || 0); });
+      mx[kode] = row; putSet('akses', {matrix: mx});
+      VIEW.setTab = 'akses'; toast('Peran "' + nm + '" ditambahkan — atur hak aksesnya bila perlu');
+    }
+  });
+}
+function hapusPeran(r){
+  const n = rows('USER').filter(u => u.peran === r).length;
+  if (n) return toast('Masih ada ' + n + ' pengguna dengan peran ini. Ganti dulu perannya di Pengguna & PIN.', 4500);
+  if (!confirm('Hapus peran "' + (rolesNow()[r] || r) + '"?')) return;
+  const d = peranSet(); delete d.custom[r]; simpanPeranSet(d);
+  const a = getSet('akses', {matrix:{}}), mx = Object.assign({}, a.matrix || {}); delete mx[r]; putSet('akses', {matrix: mx});
+  toast('Peran dihapus'); render();
+}
+
+function b64u(t){ return btoa(unescape(encodeURIComponent(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64u(t){ t = t.replace(/-/g, '+').replace(/_/g, '/'); while (t.length % 4) t += '='; return decodeURIComponent(escape(atob(t))); }
+function linkSetup(){ return location.href.split('#')[0].split('?')[0] + '#setup=' + b64u(JSON.stringify({u: syncUrl(), t: syncTok()})); }
+async function salinSetup(){ const v = linkSetup(); try { await navigator.clipboard.writeText(v); } catch (e) { const i = $('#setupLink'); if (i){ i.select(); try { document.execCommand('copy'); } catch (x) {} } } toast('Tautan disalin — tempel di WhatsApp'); }
+function waSetup(){ const p = P(); const t = 'Aplikasi Crane Control — ' + p.proyek + '\n\n1. Buka tautan ini di HP (Chrome / Safari):\n' + linkSetup() + '\n\n2. Menu ⋮ / Bagikan → "Tambahkan ke layar utama".\n3. Masuk dengan PIN Anda (PIN dikirim terpisah oleh Project Control).'; window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
+function qrSetup(){
+  const box = $('#qrBox'); if (!box) return; box.innerHTML = '<span class="mut">Memuat QR…</span>';
+  const buat = () => { box.innerHTML = '<div id="qrIn" style="background:#fff;padding:12px;display:inline-block;border-radius:8px"></div><div class="mut" style="font-size:12px;margin-top:6px">Pindai dengan kamera HP</div>'; new QRCode($('#qrIn'), {text: linkSetup(), width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M}); };
+  if (window.QRCode) return buat();
+  const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; sc.onload = buat; sc.onerror = () => { box.innerHTML = '<span class="mut">QR tidak bisa dimuat (perlu internet). Pakai tombol Salin / WhatsApp.</span>'; }; document.head.appendChild(sc);
+}
+// tautan #setup=… : simpan alamat server & token di perangkat ini
+function terapkanSetup(teks){
+  const m = String(teks || '').match(/#setup=([A-Za-z0-9_\-]+)/); if (!m) return false;
+  try { const j = JSON.parse(unb64u(m[1])); if (!j.u || !/^https?:\/\//.test(j.u)) throw 0; META.url = j.u; META.token = j.t || ''; META.lastSync = ''; persist(); return true; } catch (e) { toast('Tautan setup tidak valid', 4000); return false; }
+}
+function formSambung(){
+  openForm({title:'Sambungkan ke server', note:'Tempel tautan setup yang dikirim Project Control (berisi #setup=).',
+    fields:[{k:'link',label:'Tautan setup',req:true,type:'textarea',full:true,ph:'https://…/#setup=…'}],
+    onSave: v => { if (!terapkanSetup(v.link)) return 'Tautan tidak dikenali. Salin ulang tautan lengkapnya.'; toast('Server tersambung — mengambil data…'); setTimeout(() => sync(true), 300); }
+  });
+}
 async function simpanSync(){
   META.url = $('#sUrl').value.trim(); META.token = $('#sTok').value.trim(); persist();
   if (!META.url){ toast('Alamat kosong — aplikasi berjalan lokal saja'); setSync(); return; }
@@ -2672,6 +2758,7 @@ function hapusContoh(){
 /* ================= MULAI ================= */
 function boot(){
   loadStore();
+  if (/#setup=/.test(location.hash)){ if (terapkanSetup(location.hash)) setTimeout(() => toast('Perangkat tersambung ke server. Masuk dengan PIN Anda.', 5000), 600); history.replaceState(null, '', location.pathname + location.search); }
   VIEW.date = today(); VIEW.month = today().slice(0,7); VIEW.lapDate = today(); VIEW.lapTo = today(); VIEW.lapFrom = today().slice(0,8) + '01';
   buildKeypad();
   let s = null; try { s = JSON.parse(localStorage.getItem(SES_KEY) || 'null'); } catch (e) {}
